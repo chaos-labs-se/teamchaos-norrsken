@@ -22,6 +22,7 @@ Armen är en **SO-101**, och vi styr den med Hugging Faces
 | [docs/setup.md](docs/setup.md) | Installera LeRobot, hitta porten, kalibrera, teleoperera och styra armen från Python, plus felsökning |
 | [docs/track3-alt-a.md](docs/track3-alt-a.md) | Varför Track 3 A, vad SO-101 betyder för planen, riskerna, skiss på harnessen och ett förslag på tidsplan |
 | [docs/uppdraget.md](docs/uppdraget.md) | Sammanfattning av utmaningen: alla tre spåren, vad som ska levereras, verktyg och resurser |
+| [docs/SO101-documentation/](docs/SO101-documentation/README.md) | Referens för SO-101-armen: hårdvara, LeRobot, Python-API, simulering (med modellfiler), imitationsinlärning, agentstyrning, felsökning |
 
 ## Snabbstart
 
