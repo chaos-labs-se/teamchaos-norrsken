@@ -19,6 +19,7 @@ Armen är en **SO-101**, och vi styr den med Hugging Faces
 | Fil | Vad |
 |---|---|
 | [docs/status.md](docs/status.md) | **Läget:** beslut, hårdvara, vad som är klart, nästa steg, öppna frågor och hur vi synkar |
+| [docs/atech-hardvarutest.md](docs/atech-hardvarutest.md) | Testprotokoll för Atech-moderkortet: vad vi mätte, varför armen inte svarade, diagnosverktygen |
 | [docs/setup.md](docs/setup.md) | Installera LeRobot, hitta porten, kalibrera, teleoperera och styra armen från Python, plus felsökning |
 | [docs/track3-alt-a.md](docs/track3-alt-a.md) | Varför Track 3 A, vad SO-101 betyder för planen, riskerna, skiss på harnessen och ett förslag på tidsplan |
 | [docs/uppdraget.md](docs/uppdraget.md) | Sammanfattning av utmaningen: alla tre spåren, vad som ska levereras, verktyg och resurser |

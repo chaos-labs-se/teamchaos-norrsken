@@ -3,15 +3,18 @@
 Här synkar laget: vad som är beslutat, vad som är klart och vad som är
 nästa steg. Uppdatera filen när något blir klart eller ändras.
 
-**Senast uppdaterad:** 2026-12-04, kväll.
+**Senast uppdaterad:** 2026-12-04, sen kväll.
 
 ## Beslut
 
 - **Spår: Track 3 "Robots for Good" (Qualia), Alternativ A "Put an agent in
   control".** Preliminärt. Motivering och plan i
   [track3-alt-a.md](track3-alt-a.md).
-- **Armen är SO-101**, så vi bygger på LeRobot i stället för att skriva egna
-  drivrutiner.
+- **Armen är SO-101.** Referensen är
+  [SO101-documentation/](SO101-documentation/README.md).
+- **Två vägar till armen**, se nedan. Atech-kortet är planen eftersom det ger
+  nödstopp och offline-uppspelning i firmware. Waveshare och LeRobot är
+  reserven och används för kalibrering.
 - **Python i en venv i repot** (`.venv/`, gitignorerad), CPU-PyTorch på
   datorer utan NVIDIA. Se [setup.md](setup.md).
 
@@ -19,34 +22,45 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 
 | Vad | Status |
 |---|---|
-| SO-101, två stycken | Utdelade. Troligen leader och follower, inte bekräftat |
-| USB-kamera | En USB-kamera ("USB2.0_CAM1") kopplades in under kvällen. Oklart om den hör till armkitet |
-| Kamera ovanifrån för kalibreringen | Inte ordnad än |
+| SO-101 follower | **Standardkit, 5 V-arm.** Alla sex servon svarar via Waveshare (ID 1-6, 5,4-5,5 V). Kalibrerad, men shoulder_lift behöver göras om |
+| SO-101, arm nummer två | Troligen leadern, inte bekräftad |
+| Waveshare-styrkort | Fungerar. Behöver USB-C med data till laptopen |
+| Atech 10-portsmoderkort | Fått av Atech på plats. Firmware byggd och flashad, **armen svarar inte än**, se [atech-hardvarutest.md](atech-hardvarutest.md) |
+| Atech-moduler | Robot Arm V1.0, 12V DC Power V1.1, USB-C |
+| Nätadapter | `DC5V 6A`, rätt för armen. **"12V" på strömmodulen är modulens namn, inte spänningen** |
+| USB-kamera | "USB2.0_CAM1", oklart om den hör till armkitet |
+| Kamera ovanifrån | Inte ordnad än |
 
 ## Klart
 
 - [x] Repot med uppdraget och analysen av Track 3 A
 - [x] LeRobot 0.7.0 installerat och kontrollerat på en laptop (Linux, CPU)
-- [x] Kontrollerat i den installerade koden: kalibrering, teleoperation,
-      followerns Python-API, inbyggd stegbegränsning (`max_relative_target`)
-      och att IK-modulen finns (kräver extran `placo-dep`)
+- [x] Followern hittad, alla servon svarar, spänningen uppmätt till 5,4-5,5 V
+- [x] Followern kalibrerad, filen i
+      [`calibration/`](../calibration/robots/so_follower/chaos_follower.json)
+- [x] Atechs SDK installerat, firmware byggd och flashad
+      ([`firmware/`](../firmware/)), diagnosverktyg för servobussen
 
 ## Nästa steg
 
-1. Koppla in armarna, hitta portarna och kalibrera båda. Spara kalibreringen
-   i `calibration/` och committa den (se setup.md, steg 3).
-2. Teleoperation för att se att båda armarna fungerar.
-3. Första rörelsen från Python: läs lederna, öppna och stäng gripdonet.
-4. Spara namngivna poser (hem, överlämning, ovanför lådorna) genom att föra
-   leadern och läsa av ledvärdena.
+1. **Flytta Robot Arm-modulen till port 4**, på framsidan (sidan utan
+   ESP32-chippet). Flasha `firmware/` och kör `arm_diag`. Se
+   [atech-hardvarutest.md](atech-hardvarutest.md).
+2. **Kalibrera om followern via Waveshare**: shoulder_lift fick bara -103° till
+   +29°, och gränserna sitter i servona oavsett styrkort.
+3. Första rörelsen: läs lederna, öppna och stäng gripdonet.
+4. Spara namngivna poser (hem, överlämning, ovanför lådorna).
 5. Kamera ovanifrån och kalibrering mellan kamera och bord med ArUco.
 6. Skills `locate`, `pick`, `place` och agentloopen.
-7. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
+7. Nödstopp på Atech-kortet (knapp, eventuellt avståndssensor).
+8. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
 
 ## Öppna frågor
 
-- Är de två armarna en leader och en follower?
-- Har vi armarna för oss själva hela Fixathon, eller delar vi med andra lag?
+- Svarar armen när modulen sitter i port 4?
+- Svarade armen med Atechs egen firmware (den vi skrev över)?
+- Klarar Atechs strömmodul sex servon samtidigt på 5 V?
+- Är den andra armen en leader?
 - Hör USB-kameran till kitet, och får vi montera en kamera ovanför bordet?
 - Hur får vi tillgång till Qualia?
 

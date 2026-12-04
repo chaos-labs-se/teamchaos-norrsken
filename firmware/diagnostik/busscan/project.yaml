@@ -1,0 +1,29 @@
+name: busscan
+board: 10port
+modules: []
+feedback: false
+code:
+  loop: |
+    if (atech_action == "scan") {
+      const int pr[9][2] = {{41,40},{17,18},{5,4},{44,43},{39,38},{7,16},{2,1},{35,36},{6,15}};
+      for (int i = 0; i < 9; i++) {
+        for (int o = 0; o < 2; o++) {
+          int tx = o ? pr[i][1] : pr[i][0];
+          int rx = o ? pr[i][0] : pr[i][1];
+          Serial1.begin(1000000, SERIAL_8N1, rx, tx);
+          delay(3);
+          while (Serial1.available()) Serial1.read();
+          const uint8_t ping[6] = {0xFF, 0xFF, 0x01, 0x02, 0x01, 0xFB};
+          Serial1.write(ping, 6);
+          Serial1.flush();
+          uint32_t t = millis();
+          String hex;
+          while (millis() - t < 25) {
+            while (Serial1.available()) { char b[4]; snprintf(b, sizeof b, "%02X ", Serial1.read()); hex += b; }
+          }
+          Serial1.end();
+          Serial.printf("[scan] port %d tx=%d rx=%d: %s\n", i + 1, tx, rx, hex.length() ? hex.c_str() : "-");
+        }
+      }
+      atechDone();
+    }

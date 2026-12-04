@@ -1,0 +1,17 @@
+name: pinprobe
+board: 10port
+modules: []
+feedback: false
+code:
+  loop: |
+    if (atech_action == "probe") {
+      const int pins[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,35,36,37,38,39,40,41,42,43,44,45,46,47,48};
+      String hi, lo;
+      for (int p : pins) {
+        pinMode(p, INPUT_PULLDOWN); delayMicroseconds(300); int dn = digitalRead(p);
+        pinMode(p, INPUT_PULLUP);   delayMicroseconds(300); int up = digitalRead(p);
+        pinMode(p, INPUT);
+        Serial.printf("[probe] gpio %d pulldown=%d pullup=%d\n", p, dn, up);
+      }
+      atechDone();
+    }

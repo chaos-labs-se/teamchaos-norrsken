@@ -1,5 +1,9 @@
 # SO-101 via Atechs 10-portsmoderkort
 
+> **Testat på hårdvaran 2026-12-04:** se [../atech-hardvarutest.md](../atech-hardvarutest.md).
+> Kortets sida med ESP32-chippet är **baksidan** (port 7-10). Port 4 sitter på
+> framsidan. Armmodulen satt först på fel sida, och då svarade inget servo.
+
 Läst 2026-12-04. Källan är Atechs Python-SDK `atech` **1.0.0a16** (PyPI), vars
 källkod, modulkatalog och inbyggda guide vi har läst rad för rad, plus
 <https://atech.dev/llms.txt>. SDK:ns GitHub-repo är inte publikt. **Inget här är

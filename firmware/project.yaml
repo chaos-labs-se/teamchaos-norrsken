@@ -1,0 +1,13 @@
+name: arm_firmware
+board: 10port
+modules:
+  # SO-101 follower (5 V-arm, 5 V-nätdel i 12V DC Power-modulen).
+  # Robot Arm-modulen måste sitta i port 4: framsidan, sidan utan ESP32-chippet.
+  # Svarar inget servo trots rätt port: prova swap_lines: true (Atechs guide,
+  # Robot Arm V1.0). Se docs/atech-hardvarutest.md.
+  - {id: robot_arm, instance: robot_arm, port: 4}
+code:
+  loop: |
+    // arm_diag: skriver ut larm, temperatur, spänning och last per servo.
+    // Läs svaret med: python firmware/diagnostik/fraga.py arm_diag
+    if (atech_action == "arm_diag") { robot_arm.printDiagnostics(); atechDone(); }

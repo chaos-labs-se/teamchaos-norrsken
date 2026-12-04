@@ -172,3 +172,7 @@ robot.disconnect()  # stänger av momentet, armen blir slapp
 | `Could not load this library: ...libtorchcodec...` | CUDA-bygget av torchcodec, byt till CPU-bygget (se steg 1) |
 | Ingen `/dev/ttyACM*` | Styrkortet saknar ström, fel kabel, eller kortet sitter inte i |
 | `Permission denied` på porten | Inte med i `dialout`, se steg 2 |
+| `lerobot-find-port` hittar inte armen | Kommandot startades innan styrkortet kopplades in: listan "före" saknar porten. Avbryt och kör om, eller läs `/dev/serial/by-id/` direkt |
+| Armen syns inte alls i `lsusb` | Ingen datakabel mellan styrkortet och laptopen (strömmen till servona räcker inte) |
+| `atech build`: "PlatformIO CLI not found on PATH" | Venv:en är inte aktiverad: `source .venv/bin/activate` |
+| Atech-kortet: inget servo svarar | Se [atech-hardvarutest.md](atech-hardvarutest.md): armmodulen måste sitta i port 4 |
