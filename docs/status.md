@@ -38,6 +38,8 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 - [x] Followern hittad, alla servon svarar, spänningen uppmätt till 5,4-5,5 V
 - [x] Followern kalibrerad om 21:44 med fullt omfång (shoulder_lift ±102°), filen i
       [`calibration/`](../calibration/robots/so_follower/chaos_follower.json)
+- [x] Första rörelsen från Python: [`harness/forsta_rorelse.py`](../harness/forsta_rorelse.py)
+      läser lederna i grader och öppnar och stänger gripdonet
 - [x] Atechs SDK installerat, firmware byggd och flashad
       ([`firmware/`](../firmware/)), diagnosverktyg för servobussen
 
@@ -46,12 +48,11 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 1. **Kör armen via Waveshare och LeRobot.** Atech-kortet svarar inte ens med
    modulen i port 4 (inget eko på bussen). Atech behöver titta på modulen med
    sin egen firmware. Se [atech-hardvarutest.md](atech-hardvarutest.md).
-2. Första rörelsen: läs lederna, öppna och stäng gripdonet.
-3. Spara namngivna poser (hem, överlämning, ovanför lådorna).
-4. Kamera ovanifrån och kalibrering mellan kamera och bord med ArUco.
-5. Skills `locate`, `pick`, `place` och agentloopen.
-6. Nödstopp på Atech-kortet (knapp, eventuellt avståndssensor).
-7. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
+2. Spara namngivna poser (hem, överlämning, ovanför lådorna).
+3. Kamera ovanifrån och kalibrering mellan kamera och bord med ArUco.
+4. Skills `locate`, `pick`, `place` och agentloopen.
+5. Nödstopp på Atech-kortet (knapp, eventuellt avståndssensor).
+6. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
 
 ## Öppna frågor
 
