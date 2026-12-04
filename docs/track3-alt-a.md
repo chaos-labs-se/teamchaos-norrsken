@@ -1,13 +1,35 @@
 # Track 3, Alternativ A: agenten styr armen
 
-Analys och förslag, 2026-12-04. Preliminärt tills vi vet vilken arm och vilket
-SDK som finns på plats.
+Analys och förslag, 2026-12-04. Uppdaterad samma kväll när vi visste att
+armen är en SO-101.
 
 ## Rekommendationen
 
 Kör Track 3 A. Det mesta av jobbet är mjukvara och harness, där vi är starka,
 och resultatet är lätt att visa på video. Största risken är inte koden utan
-**tiden vid armen**: tre armar delas mellan alla lag.
+**tiden vid armen**, om vi delar den med andra lag.
+
+## Armen: SO-101
+
+SO-101 är den vanligaste öppna hobbyarmen, och Hugging Faces LeRobot är
+byggt runt den. Det betyder för oss:
+
+- **Arm-API:t finns redan.** `SO101Follower` i LeRobot sköter anslutning,
+  läser lederna och tar emot ledpositioner i grader. Vi bygger bara lagren
+  ovanpå. Installation och kodexempel: [setup.md](setup.md).
+- **IK finns.** `RobotKinematics` med SO-101:ans URDF och
+  `InverseKinematicsEEToJoints` gör om x, y, z till ledvinklar (extran
+  `placo-dep`). Exempel i LeRobots `examples/so100_to_so100_EE/`.
+- **En säkerhetsgräns är inbyggd.** `max_relative_target` begränsar hur
+  långt varje kommando får flytta en led.
+- **Leadern lär in poser.** För leadern till "hem", "ovanför låda A" och
+  "överlämning", läs av ledvärdena och spara dem. Då behövs IK bara för
+  själva greppet, och det är reservplanen om IK krånglar.
+- **Begränsningar:** hobbyservon, så räkna med glapp och lätta objekt, inte
+  millimeterprecision. Fem leder plus gripdon, så grepp ovanifrån är
+  enklast.
+- **Ärligt om B:** med SO-101 och en leader är B LeRobots standardväg till
+  ACT. Därför lär många lag köra B efter tutorialen, och A sticker ut mer.
 
 ## Varför A och inte B
 
@@ -26,9 +48,10 @@ tidigt.
 
 ## Riskerna
 
-1. **Armtiden.** Ta reda på bokningen direkt. Bygg mot en mock av armens API
-   eller en simulering (URDF i MuJoCo eller Isaac Sim) medan vi väntar, så att
-   armtiden bara går till test och filmning.
+1. **Armtiden.** Har vi armarna för oss själva försvinner risken. Delar vi
+   dem: ta reda på bokningen direkt och bygg mot en mock av `SO101Follower`
+   eller en simulering (URDF i MuJoCo eller Isaac Sim) medan vi väntar, så
+   att armtiden bara går till test och filmning.
 2. **Kalibrering kamera till arm.** Att översätta en pixel i kamerabilden till
    en koordinat armen kan nå är det svåraste tekniska steget. Enklast: fast
    kamera ovanifrån, fyra ArUco-markörer på bordet och en homografi från bild
@@ -56,6 +79,9 @@ säkerhetslager ──── arbetsyta, maxfart, förbjudna zoner, nödstopp
    │
    ▼
 arm-API ─────────── move_to(x, y, z), gripper(open/close), home()
+   │                IK i LeRobot (RobotKinematics) eller sparade poser
+   ▼
+SO101Follower ───── LeRobot, ledpositioner i grader, max_relative_target
 ```
 
 **Skills ovanpå:** `locate`, `pick`, `place`, `hand_over`. Varje skill är en
@@ -87,12 +113,11 @@ Samma harness bär båda, så valet kan vänta tills vi sett armen.
 
 ## Frågor att ställa på plats
 
-- Vilken arm är det, och vilket SDK eller vilken drivrutin styr den
-  (LeRobot, TRLC-DK1, ROS)?
-- Finns det en URDF eller simuleringsmodell av armen?
+Besvarat: armen är SO-101, styrs med LeRobot via USB direkt till vår dator,
+och URDF finns. De öppna frågorna står i [status.md](status.md).
+
 - Ingår en kamera, och får vi montera vår egen ovanför bordet?
-- Hur bokar man armtid, och hur långa pass?
-- Hur ansluter vi: USB direkt till vår dator eller via en dator vid armen?
+- Har vi armarna för oss själva, eller bokar man armtid?
 - Hur får vi tillgång till Qualia, och kan den ta emot loggar från
   agentstyrda körningar och inte bara demonstrationer?
 

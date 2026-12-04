@@ -8,12 +8,32 @@ Team Chaos bidrag till Norrsken Fixathon, utmaningen **Physical AI**
 harness vi bygger, och skapar återanvändbara skills för att hitta objekt och
 styra armen.
 
+Armen är en **SO-101**, och vi styr den med Hugging Faces
+[LeRobot](https://github.com/huggingface/lerobot).
+
+**Ny i laget eller tillbaka efter en paus? Börja med
+[docs/status.md](docs/status.md).**
+
 ## Dokumenten
 
 | Fil | Vad |
 |---|---|
+| [docs/status.md](docs/status.md) | **Läget:** beslut, hårdvara, vad som är klart, nästa steg, öppna frågor och hur vi synkar |
+| [docs/setup.md](docs/setup.md) | Installera LeRobot, hitta porten, kalibrera, teleoperera och styra armen från Python, plus felsökning |
+| [docs/track3-alt-a.md](docs/track3-alt-a.md) | Varför Track 3 A, vad SO-101 betyder för planen, riskerna, skiss på harnessen och ett förslag på tidsplan |
 | [docs/uppdraget.md](docs/uppdraget.md) | Sammanfattning av utmaningen: alla tre spåren, vad som ska levereras, verktyg och resurser |
-| [docs/track3-alt-a.md](docs/track3-alt-a.md) | Varför Track 3 A, riskerna, skiss på harnessen, frågor att ställa på plats och ett förslag på tidsplan |
+
+## Snabbstart
+
+```bash
+git clone git@github.com:lskld/teamchaos-norrsken.git
+cd teamchaos-norrsken
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Installera sedan enligt [docs/setup.md](docs/setup.md), steg 1. Kommandona
+skiljer sig mellan Linux utan NVIDIA, Linux med NVIDIA och Mac.
 
 ## Källor
 
