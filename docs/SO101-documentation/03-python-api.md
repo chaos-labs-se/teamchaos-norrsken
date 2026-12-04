@@ -1,5 +1,7 @@
 # LeRobot Python-API för SO-101 (för vår harness)
 
+> **Obs:** när followern sitter på Atech-kortet (se `08-atech-moderkort.md`) pratar LeRobot inte med armen. Det här gäller när servokabeln sitter i Waveshare-kortet, och för leader-armen.
+
 Läst 2026-12-04.
 
 Verifierat mot källkoden: release **v0.7.0** (PyPI, 2026-11-05) och `main` vid commit `56d1c5b` (2026-12-03). Filerna nedan är identiska i båda. Allt här är läst i koden om inget annat sägs. "Ej verifierat" betyder att vi inte har testat det på en riktig arm.

@@ -1,5 +1,7 @@
 # LeRobot: installation och CLI för SO-101
 
+> **Obs:** när followern sitter på Atech-kortet (se `08-atech-moderkort.md`) pratar LeRobot inte med armen. Det här gäller när servokabeln sitter i Waveshare-kortet, och för leader-armen.
+
 Läst 2026-12-04.
 
 Verifierat mot källkoden i `huggingface/lerobot`:

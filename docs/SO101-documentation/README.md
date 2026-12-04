@@ -17,9 +17,17 @@ simulering står i respektive fil.
 | [05-imitationsinlarning.md](05-imitationsinlarning.md) | Alternativ B: spela in, Qualia, träna ACT/SmolVLA/π0.5, köra policy på fjärr-GPU, publika dataset |
 | [06-agentstyrning.md](06-agentstyrning.md) | Alternativ A: befintliga agent/MCP-projekt för SO-101, kamera till koordinat, säkerhetslager, förslag på arkitektur |
 | [07-felsokning.md](07-felsokning.md) | 20 vanliga fel med symptom, orsak och åtgärd, plus checklista |
+| [08-atech-moderkort.md](08-atech-moderkort.md) | **Vår nuvarande uppsättning:** followern via Atechs 10-portskort (ESP32-S3) och Robot Arm-modulen. Ström, portar, firmware, JSON-protokoll, råa steg till grader, sensorer, säkerhet i firmware |
 | [sim-model/](sim-model/) | Officiell SO-101-modell (URDF, MJCF, STL-meshar, `scene.xml`), Apache-2.0. Laddar i MuJoCo |
 
 ## Det viktigaste på en sida
+
+**Atech-kortet (nuvarande uppsättning, se 08)**
+- Followern styrs nu av firmware på Atechs ESP32-kort, inte av LeRobot. `lerobot-calibrate/teleoperate/record` fungerar inte direkt; flytta servokabeln till Waveshare-kortet för dem.
+- Robot Arm-modulen måste sitta i **port 4** (enda UART-porten på 10-portskortet).
+- Servona får power jack-modulens spänning **oreglerat**: 12 V till 12 V-arm, 5 V till 5 V-arm. USB-C ensam ger ingen servoström.
+- Positioner är råa steg 0-4095. LeRobots kalibreringsfil räknar om till grader.
+- Armen blir stel direkt när firmware startar.
 
 **Hårdvara och ström**
 - Sex leder, ID 1-6: `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`, `gripper`.
