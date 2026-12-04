@@ -49,6 +49,14 @@ ligger i [`firmware/`](../firmware/).
 | `arm_diag` | 14port, port 3 och 4, båda lägena | NO RESPONSE på alla sex |
 | **Bussskanning** ([`firmware/diagnostik/busscan`](../firmware/diagnostik/busscan/project.yaml)) | Ping till servo 1, 1 Mbit/s, på alla nio portarnas GPIO-par åt båda hållen | **Inte en enda byte tillbaka**, inte ens eko |
 | **Pinnmätning** ([`firmware/diagnostik/pinprobe`](../firmware/diagnostik/pinprobe/project.yaml)) | 34 säkra GPIO med pull-down och pull-up | Bara GPIO 0 hög (kortets startpinne), GPIO 10 och 11 låga. **Ingen pinne hålls hög av en servobuss** |
+| **Modulen flyttad till port 4**, ström i, blå lysdiod | 10port, port 4, `swap_lines` av och på | NO RESPONSE på alla sex |
+| Bussskanning med modulen i port 4 | Alla portar, båda hållen | **Inget eko ens på port 4** (GPIO 44/43) |
+
+Modulens drivrutin beskriver kopplingen: TX via 330 Ω till servolinjen, RX
+direkt på samma linje. Med modulen på rätt pinnar ska kortet därför höra sitt
+eget eko, oavsett servona. Att inget eko kommer på port 4 tyder på att
+modulens datalinjer inte når GPIO 44/43: modulen sitter inte i ordentligt, är
+vänd fel, eller är trasig. Det behöver Atech titta på med sin egen firmware.
 
 En strömsatt servobuss ligger hög i vila. Att ingen av kortets GPIO ser det
 betyder att armmodulens linjer inte går till någon pinne som SDK:ns

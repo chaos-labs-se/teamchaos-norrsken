@@ -43,9 +43,9 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 
 ## Nästa steg
 
-1. **Flytta Robot Arm-modulen till port 4**, på framsidan (sidan utan
-   ESP32-chippet). Flasha `firmware/` och kör `arm_diag`. Se
-   [atech-hardvarutest.md](atech-hardvarutest.md).
+1. **Kör armen via Waveshare och LeRobot.** Atech-kortet svarar inte ens med
+   modulen i port 4 (inget eko på bussen). Atech behöver titta på modulen med
+   sin egen firmware. Se [atech-hardvarutest.md](atech-hardvarutest.md).
 2. **Kalibrera om followern via Waveshare**: shoulder_lift fick bara -103° till
    +29°, och gränserna sitter i servona oavsett styrkort.
 3. Första rörelsen: läs lederna, öppna och stäng gripdonet.
@@ -57,7 +57,7 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 
 ## Öppna frågor
 
-- Svarar armen när modulen sitter i port 4?
+- Varför ger Robot Arm-modulen inget eko i port 4 (kontakt, vändning eller trasig modul)?
 - Svarade armen med Atechs egen firmware (den vi skrev över)?
 - Klarar Atechs strömmodul sex servon samtidigt på 5 V?
 - Är den andra armen en leader?
