@@ -11,8 +11,11 @@ styra armen.
 Armen är en **SO-101**, och vi styr den med Hugging Faces
 [LeRobot](https://github.com/huggingface/lerobot).
 
-**Ny i laget eller tillbaka efter en paus? Börja med
-[docs/status.md](docs/status.md).**
+**Ny dator? Följ [docs/setup.md](docs/setup.md)** från början till slut:
+installation, armen, kalibreringen, demon och kameratestet (Ubuntu och
+Linux Mint).
+
+**Tillbaka efter en paus? Läget står i [docs/status.md](docs/status.md).**
 
 ## Dokumenten
 
@@ -20,7 +23,8 @@ Armen är en **SO-101**, och vi styr den med Hugging Faces
 |---|---|
 | [docs/status.md](docs/status.md) | **Läget:** beslut, hårdvara, vad som är klart, nästa steg, öppna frågor och hur vi synkar |
 | [docs/atech-hardvarutest.md](docs/atech-hardvarutest.md) | Testprotokoll för Atech-moderkortet: vad vi mätte, varför armen inte svarade, diagnosverktygen |
-| [docs/setup.md](docs/setup.md) | Installera LeRobot, hitta porten, kalibrera, teleoperera och styra armen från Python, plus felsökning |
+| [docs/setup.md](docs/setup.md) | **Kom igång på en ny Linux-dator:** installation, koppla in armen, kalibreringen, första rörelsen, demon, kameratestet, felsökning |
+| [harness/](harness/) | Vår kod för armen: `forsta_rorelse.py`, `demo_hej.py`, `slapp.py`, `kameratest.py` |
 | [docs/track3-alt-a.md](docs/track3-alt-a.md) | Varför Track 3 A, vad SO-101 betyder för planen, riskerna, skiss på harnessen och ett förslag på tidsplan |
 | [docs/uppdraget.md](docs/uppdraget.md) | Sammanfattning av utmaningen: alla tre spåren, vad som ska levereras, verktyg och resurser |
 | [docs/SO101-documentation/](docs/SO101-documentation/README.md) | Referens för SO-101-armen: hårdvara, LeRobot, Python-API, simulering (med modellfiler), imitationsinlärning, agentstyrning, felsökning |
@@ -34,8 +38,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Installera sedan enligt [docs/setup.md](docs/setup.md), steg 1. Kommandona
-skiljer sig mellan Linux utan NVIDIA, Linux med NVIDIA och Mac.
+Installera sedan enligt [docs/setup.md](docs/setup.md), steg 3. När armen är
+inkopplad (steg 4):
+
+```bash
+python harness/forsta_rorelse.py
+python -u harness/demo_hej.py
+```
 
 ## Källor
 

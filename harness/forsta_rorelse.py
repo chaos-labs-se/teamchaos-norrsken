@@ -27,7 +27,13 @@ REPO = Path(__file__).resolve().parents[1]
 STANDARDPORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14031689-if00"
 
 
-def anslut(port: str, steg: float = 5.0) -> SO101Follower:
+def anslut(port: str, steg: float | None = 5.0) -> SO101Follower:
+    """steg = max_relative_target i grader per kommando, None stänger av den.
+
+    Gränsen räknas från där servot ÄR, så den bromsar också: med LeRobots
+    mjuka servoinställning (P = 16) kryper armen. Tidsstyrda banor
+    (se demo_hej.py) behöver den inte.
+    """
     cfg = SO101FollowerConfig(
         port=port,
         id="chaos_follower",

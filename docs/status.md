@@ -28,7 +28,7 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 | Atech 10-portsmoderkort | Fått av Atech på plats. Firmware byggd och flashad, **armen svarar inte än**, se [atech-hardvarutest.md](atech-hardvarutest.md) |
 | Atech-moduler | Robot Arm V1.0, 12V DC Power V1.1, USB-C |
 | Nätadapter | `DC5V 6A`, rätt för armen. **"12V" på strömmodulen är modulens namn, inte spänningen** |
-| USB-kamera | "USB2.0_CAM1", oklart om den hör till armkitet |
+| USB-kamera | "USB2.0_CAM1": **glapp**, kopplade in och ur sig 17 gånger på 11 s. Testas på en annan dator med `harness/kameratest.py` |
 | Kamera ovanifrån | Inte ordnad än |
 
 ## Klart
@@ -42,6 +42,9 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
       läser lederna i grader och öppnar och stänger gripdonet
 - [x] Första demon: [`harness/demo_hej.py`](../harness/demo_hej.py), armen vaknar,
       ser sig omkring, nickar, vinkar, klappar och somnar (kört 2026-12-04 kväll)
+- [x] Demon snabbare med tidsstyrda banor: 17 s, `--fart` upp till 3
+- [x] `harness/slapp.py` släpper momentet, `harness/kameratest.py` testar kameran
+- [x] [setup.md](setup.md) är en komplett guide för en ny Linux-dator
 - [x] Atechs SDK installerat, firmware byggd och flashad
       ([`firmware/`](../firmware/)), diagnosverktyg för servobussen
 
@@ -64,7 +67,8 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 - Svarade armen med Atechs egen firmware (den vi skrev över)?
 - Klarar Atechs strömmodul sex servon samtidigt på 5 V?
 - Är den andra armen en leader?
-- Hör USB-kameran till kitet, och får vi montera en kamera ovanför bordet?
+- Fungerar USB-kameran på en annan dator, eller är kabeln trasig?
+- Får vi montera en kamera ovanför bordet?
 - Hur får vi tillgång till Qualia?
 
 ## Så synkar vi

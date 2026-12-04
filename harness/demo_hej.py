@@ -1,16 +1,20 @@
 """Demo: armen vaknar, ser sig omkring, nickar, vinkar, klappar och somnar.
 
-Alla rörelser är mjuka (smoothstep) och symmetriska kring mittläget, så de
-fungerar oavsett åt vilket håll en led räknar plus. Armen återvänder till
-läget den startade i.
+Rörelserna är tidsstyrda banor (smoothstep): banan bestämmer farten, så
+`--fart 2` gör allt dubbelt så snabbt. Rörelserna är symmetriska kring
+mittläget, så de fungerar oavsett åt vilket håll en led räknar plus. Armen
+återvänder till läget den startade i.
 
     source .venv/bin/activate
-    python harness/demo_hej.py
+    python -u harness/demo_hej.py               # cirka 12 s
+    python -u harness/demo_hej.py --fart 2      # dubbelt så snabbt
 
 Säkerhet:
-- Basen MÅSTE vara fastspänd: i mittläget sticker underarmen ut framåt.
+- Basen MÅSTE vara fastspänd: i mittläget sticker underarmen ut framåt, och
+  snabba svep kan välta en lös arm.
 - Nedräkning innan start. Ctrl-C stoppar direkt och armen håller sitt läge.
-- max_relative_target begränsar varje kommando till 4 grader.
+- Banan flyttar målet högst `MAX_STEG` grader per kommando relativt förra
+  kommandot, så ett hopp i banan blir aldrig ett hopp i armen.
 - Nödstopp på riktigt: dra ur strömmen till styrkortet (armen faller då).
 """
 
@@ -23,64 +27,94 @@ from forsta_rorelse import STANDARDPORT, anslut, leder
 LEDER = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 MITT = {"shoulder_pan": 0.0, "shoulder_lift": 0.0, "elbow_flex": 0.0,
         "wrist_flex": 0.0, "wrist_roll": 0.0}
+MAX_STEG = 8.0      # grader (gripdon: procent) per kommando, cirka 100 kommandon/s
+DT = 0.01
 
 
-def glid(robot, mal: dict[str, float], sekunder: float, hz: float = 40.0) -> None:
-    """Flytta lederna i mal mjukt till målet under given tid, vänta in dem."""
-    start = leder(robot)
-    steg = max(1, int(sekunder * hz))
-    for i in range(1, steg + 1):
-        t = i / steg
-        s = t * t * (3 - 2 * t)
-        robot.send_action({f"{k}.pos": start[k] + (v - start[k]) * s for k, v in mal.items()})
-        time.sleep(1 / hz)
-    slut = time.monotonic() + 1.5
-    while time.monotonic() < slut:
-        nu = leder(robot)
-        if all(abs(nu[k] - v) < 2.0 for k, v in mal.items()):
-            return
-        robot.send_action({f"{k}.pos": v for k, v in mal.items()})
-        time.sleep(1 / hz)
+class Bana:
+    def __init__(self, robot, fart: float):
+        self.robot = robot
+        self.fart = fart
+        self.senast: dict[str, float] = {}
+
+    def _skicka(self, mal: dict[str, float]) -> None:
+        ut = {}
+        for k, v in mal.items():
+            forra = self.senast.get(k, v)
+            v = max(forra - MAX_STEG, min(forra + MAX_STEG, v))
+            self.senast[k] = v
+            ut[f"{k}.pos"] = v
+        self.robot.send_action(ut)
+
+    def glid(self, mal: dict[str, float], sekunder: float) -> None:
+        """Flytta lederna i mal längs en mjuk bana på sekunder / fart."""
+        nu = leder(self.robot)
+        start = {k: nu[k] for k in mal}
+        for k in mal:
+            self.senast.setdefault(k, nu[k])
+        langd = sekunder / self.fart
+        t0 = time.monotonic()
+        while True:
+            t = min(1.0, (time.monotonic() - t0) / langd)
+            s = t * t * (3 - 2 * t)
+            self._skicka({k: start[k] + (v - start[k]) * s for k, v in mal.items()})
+            if t >= 1.0:
+                break
+            time.sleep(DT)
+        # kort efterlöp så att leden hinner ikapp innan nästa rörelse
+        slut = time.monotonic() + 0.3 / self.fart
+        while time.monotonic() < slut:
+            if all(abs(leder(self.robot)[k] - v) < 3.0 for k, v in mal.items()):
+                return
+            self._skicka(mal)
+            time.sleep(DT)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", default=os.environ.get("ARM_PORT", STANDARDPORT))
-    parser.add_argument("--nedrakning", type=int, default=8)
+    parser.add_argument("--fart", type=float, default=1.0,
+                        help="1 = cirka 12 s, 2 = dubbelt så snabbt (max 3)")
+    parser.add_argument("--nedrakning", type=int, default=5)
     args = parser.parse_args()
+    fart = max(0.2, min(3.0, args.fart))
 
     print("Kontrollera: basen fastspänd, fritt runt armen. Ctrl-C avbryter.")
     for n in range(args.nedrakning, 0, -1):
         print(f"  startar om {n} ...", flush=True)
         time.sleep(1)
 
-    robot = anslut(args.port, steg=4.0)
+    robot = anslut(args.port, steg=None)
+    bana = Bana(robot, fart)
     try:
         hem = leder(robot)
         g0 = hem["gripper"]
+        oppen = min(g0 + 45, 90)
         print("startläge:", {k: round(v, 1) for k, v in hem.items()})
+        t0 = time.monotonic()
 
-        print("vaknar"); glid(robot, MITT, 3.5)
+        print("vaknar"); bana.glid(MITT, 1.8)
         print("ser sig omkring")
-        glid(robot, {"shoulder_pan": 25}, 1.0)
-        glid(robot, {"shoulder_pan": -25}, 1.6)
-        glid(robot, {"shoulder_pan": 0}, 1.0)
+        bana.glid({"shoulder_pan": 30}, 0.5)
+        bana.glid({"shoulder_pan": -30}, 0.8)
+        bana.glid({"shoulder_pan": 0}, 0.5)
         print("nickar")
         for _ in range(2):
-            glid(robot, {"wrist_flex": 20}, 0.5)
-            glid(robot, {"wrist_flex": -20}, 0.7)
-        glid(robot, {"wrist_flex": 0}, 0.5)
+            bana.glid({"wrist_flex": 25}, 0.3)
+            bana.glid({"wrist_flex": -25}, 0.4)
+        bana.glid({"wrist_flex": 0}, 0.3)
         print("vinkar")
-        for _ in range(2):
-            glid(robot, {"wrist_roll": 40}, 0.5)
-            glid(robot, {"wrist_roll": -40}, 0.8)
-        glid(robot, {"wrist_roll": 0}, 0.5)
+        for _ in range(3):
+            bana.glid({"wrist_roll": 45}, 0.3)
+            bana.glid({"wrist_roll": -45}, 0.45)
+        bana.glid({"wrist_roll": 0}, 0.3)
         print("klappar")
-        for _ in range(2):
-            glid(robot, {"gripper": min(g0 + 45, 90)}, 0.4)
-            glid(robot, {"gripper": g0}, 0.4)
-        print("somnar"); glid(robot, {k: hem[k] for k in LEDER}, 3.5)
-        print("klart:", {k: round(v, 1) for k, v in leder(robot).items()})
+        for _ in range(3):
+            bana.glid({"gripper": oppen}, 0.2)
+            bana.glid({"gripper": g0}, 0.2)
+        print("somnar"); bana.glid({k: hem[k] for k in LEDER}, 1.8)
+        print(f"klart på {time.monotonic() - t0:.1f} s:",
+              {k: round(v, 1) for k, v in leder(robot).items()})
     except KeyboardInterrupt:
         print("AVBRUTET: armen håller sitt nuvarande läge")
     finally:
