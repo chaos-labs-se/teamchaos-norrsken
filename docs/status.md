@@ -40,6 +40,8 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
       [`calibration/`](../calibration/robots/so_follower/chaos_follower.json)
 - [x] Första rörelsen från Python: [`harness/forsta_rorelse.py`](../harness/forsta_rorelse.py)
       läser lederna i grader och öppnar och stänger gripdonet
+- [x] Första demon: [`harness/demo_hej.py`](../harness/demo_hej.py), armen vaknar,
+      ser sig omkring, nickar, vinkar, klappar och somnar (kört 2026-12-04 kväll)
 - [x] Atechs SDK installerat, firmware byggd och flashad
       ([`firmware/`](../firmware/)), diagnosverktyg för servobussen
 
@@ -56,6 +58,8 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 
 ## Öppna frågor
 
+- Servo 3 (elbow_flex) gav "Parsing error" vid anslutning två gånger i rad.
+  `anslut()` försöker nu igen, men kolla kabeln vid armbågen.
 - Varför ger Robot Arm-modulen inget eko i port 4 (kontakt, vändning eller trasig modul)?
 - Svarade armen med Atechs egen firmware (den vi skrev över)?
 - Klarar Atechs strömmodul sex servon samtidigt på 5 V?

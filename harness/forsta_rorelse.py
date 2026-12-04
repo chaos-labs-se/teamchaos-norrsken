@@ -37,7 +37,18 @@ def anslut(port: str, steg: float = 5.0) -> SO101Follower:
     )
     robot = SO101Follower(cfg)
     robot.connect(calibrate=False)
-    if not robot.is_calibrated:
+    # is_calibrated läser alla servon utan omförsök; en enstaka störning på
+    # bussen ("Parsing error") ska inte stoppa oss.
+    for forsok in range(3):
+        try:
+            kalibrerad = robot.is_calibrated
+            break
+        except ConnectionError:
+            if forsok == 2:
+                robot.disconnect()
+                raise
+            time.sleep(0.2)
+    if not kalibrerad:
         robot.disconnect()
         raise SystemExit("ingen kalibrering för chaos_follower, se docs/setup.md steg 3")
     return robot
