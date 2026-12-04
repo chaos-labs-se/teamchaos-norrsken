@@ -22,7 +22,7 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 
 | Vad | Status |
 |---|---|
-| SO-101 follower | **Standardkit, 5 V-arm.** Alla sex servon svarar via Waveshare (ID 1-6, 5,4-5,5 V). Kalibrerad, men shoulder_lift behöver göras om |
+| SO-101 follower | **Standardkit, 5 V-arm.** Alla sex servon svarar via Waveshare (ID 1-6, 5,4-5,5 V). Kalibrerad, alla leder inom några grader från modellens omfång |
 | SO-101, arm nummer två | Troligen leadern, inte bekräftad |
 | Waveshare-styrkort | Fungerar. Behöver USB-C med data till laptopen |
 | Atech 10-portsmoderkort | Fått av Atech på plats. Firmware byggd och flashad, **armen svarar inte än**, se [atech-hardvarutest.md](atech-hardvarutest.md) |
@@ -36,7 +36,7 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 - [x] Repot med uppdraget och analysen av Track 3 A
 - [x] LeRobot 0.7.0 installerat och kontrollerat på en laptop (Linux, CPU)
 - [x] Followern hittad, alla servon svarar, spänningen uppmätt till 5,4-5,5 V
-- [x] Followern kalibrerad, filen i
+- [x] Followern kalibrerad om 21:44 med fullt omfång (shoulder_lift ±102°), filen i
       [`calibration/`](../calibration/robots/so_follower/chaos_follower.json)
 - [x] Atechs SDK installerat, firmware byggd och flashad
       ([`firmware/`](../firmware/)), diagnosverktyg för servobussen
@@ -46,14 +46,12 @@ nästa steg. Uppdatera filen när något blir klart eller ändras.
 1. **Kör armen via Waveshare och LeRobot.** Atech-kortet svarar inte ens med
    modulen i port 4 (inget eko på bussen). Atech behöver titta på modulen med
    sin egen firmware. Se [atech-hardvarutest.md](atech-hardvarutest.md).
-2. **Kalibrera om followern via Waveshare**: shoulder_lift fick bara -103° till
-   +29°, och gränserna sitter i servona oavsett styrkort.
-3. Första rörelsen: läs lederna, öppna och stäng gripdonet.
-4. Spara namngivna poser (hem, överlämning, ovanför lådorna).
-5. Kamera ovanifrån och kalibrering mellan kamera och bord med ArUco.
-6. Skills `locate`, `pick`, `place` och agentloopen.
-7. Nödstopp på Atech-kortet (knapp, eventuellt avståndssensor).
-8. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
+2. Första rörelsen: läs lederna, öppna och stäng gripdonet.
+3. Spara namngivna poser (hem, överlämning, ovanför lådorna).
+4. Kamera ovanifrån och kalibrering mellan kamera och bord med ArUco.
+5. Skills `locate`, `pick`, `place` och agentloopen.
+6. Nödstopp på Atech-kortet (knapp, eventuellt avståndssensor).
+7. Välj story: "Räck mig medicinburken" eller sortering för återvinning.
 
 ## Öppna frågor
 

@@ -117,9 +117,11 @@ PlatformIO ("PlatformIO CLI not found on PATH").
 
 - Followern är kalibrerad med id `chaos_follower`, filen ligger i
   [`calibration/`](../calibration/robots/so_follower/chaos_follower.json).
-- **shoulder_lift fick bara -103° till +29°** (modellen: ±100°), wrist_flex
-  lite kort på plussidan. Gränserna skrivs in i servonas EEPROM och gäller
-  därför oavsett styrkort. **Kalibrera om via Waveshare** och för shoulder_lift
-  ända bakåt.
+- Första kalibreringen gav **shoulder_lift bara -103° till +29°** (modellen:
+  ±100°), eftersom överarmen inte fördes ända bakåt. Gränserna skrivs in i
+  servonas EEPROM och gäller därför oavsett styrkort.
+- **Omkalibrerad 21:44** via Waveshare: shoulder_lift ±102°, alla leder inom
+  några grader från modellens omfång. Tips: flytta undan den gamla filen
+  innan `lerobot-calibrate`, så kommer ingen fråga om att återanvända den.
 - Waveshare-kortets stabila sökväg på laptopen där vi testade:
   `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14031689-if00`.
