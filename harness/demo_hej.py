@@ -82,6 +82,7 @@ def main() -> None:
     parser.add_argument("--fart", type=float, default=1.0,
                         help="1 = cirka 12 s, 2 = dubbelt så snabbt (max 3)")
     parser.add_argument("--nedrakning", type=int, default=5)
+    parser.add_argument("--varv", type=int, default=1, help="antal varv, 0 = tills Ctrl-C")
     args = parser.parse_args()
     fart = max(0.2, min(3.0, args.fart))
 
@@ -97,30 +98,36 @@ def main() -> None:
         g0 = hem["gripper"]
         oppen = min(g0 + 45, 90)
         print("startläge:", {k: round(v, 1) for k, v in hem.items()})
-        t0 = time.monotonic()
+        varv = 0
+        while args.varv == 0 or varv < args.varv:
+            varv += 1
+            if varv > 1:
+                time.sleep(2.0)
+                print(f"\nvarv {varv}")
+            t0 = time.monotonic()
 
-        print("vaknar"); bana.glid(MITT, 1.8)
-        print("ser sig omkring")
-        bana.glid({"shoulder_pan": 30}, 0.5)
-        bana.glid({"shoulder_pan": -30}, 0.8)
-        bana.glid({"shoulder_pan": 0}, 0.5)
-        print("nickar")
-        for _ in range(2):
-            bana.glid({"wrist_flex": 25}, 0.3)
-            bana.glid({"wrist_flex": -25}, 0.4)
-        bana.glid({"wrist_flex": 0}, 0.3)
-        print("vinkar")
-        for _ in range(3):
-            bana.glid({"wrist_roll": 45}, 0.3)
-            bana.glid({"wrist_roll": -45}, 0.45)
-        bana.glid({"wrist_roll": 0}, 0.3)
-        print("klappar")
-        for _ in range(3):
-            bana.glid({"gripper": oppen}, 0.2)
-            bana.glid({"gripper": g0}, 0.2)
-        print("somnar"); bana.glid({k: hem[k] for k in LEDER}, 1.8)
-        print(f"klart på {time.monotonic() - t0:.1f} s:",
-              {k: round(v, 1) for k, v in leder(robot).items()})
+            print("vaknar"); bana.glid(MITT, 1.8)
+            print("ser sig omkring")
+            bana.glid({"shoulder_pan": 30}, 0.5)
+            bana.glid({"shoulder_pan": -30}, 0.8)
+            bana.glid({"shoulder_pan": 0}, 0.5)
+            print("nickar")
+            for _ in range(2):
+                bana.glid({"wrist_flex": 25}, 0.3)
+                bana.glid({"wrist_flex": -25}, 0.4)
+            bana.glid({"wrist_flex": 0}, 0.3)
+            print("vinkar")
+            for _ in range(3):
+                bana.glid({"wrist_roll": 45}, 0.3)
+                bana.glid({"wrist_roll": -45}, 0.45)
+            bana.glid({"wrist_roll": 0}, 0.3)
+            print("klappar")
+            for _ in range(3):
+                bana.glid({"gripper": oppen}, 0.2)
+                bana.glid({"gripper": g0}, 0.2)
+            print("somnar"); bana.glid({k: hem[k] for k in LEDER}, 1.8)
+            print(f"klart på {time.monotonic() - t0:.1f} s:",
+                  {k: round(v, 1) for k, v in leder(robot).items()})
     except KeyboardInterrupt:
         print("AVBRUTET: armen håller sitt nuvarande läge")
     finally:
