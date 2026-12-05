@@ -101,6 +101,15 @@ Kräver NVIDIA-drivrutin 580.65 eller nyare. Äldre: se CUDA-avsnittet i
 pip install ikpy
 ```
 
+### Igenkänning (för `harness/se.py`)
+
+CLIP, en liten bildmodell som körs lokalt. Första körningen laddar ner
+modellen (cirka 600 MB), gör det på ett bra nät:
+
+```bash
+pip install open_clip_torch
+```
+
 ### Kontroll
 
 ```bash
