@@ -45,12 +45,12 @@ class Gester:
         self.bana = Bana(robot, fart)
         self.grans = granser()
 
-    def _glid(self, mal: dict[str, float], sek: float) -> None:
+    def _glid(self, mal: dict[str, float], sek: float, vanta: bool = True) -> None:
         ut = {}
         for led, v in mal.items():
             g = self.grans.get(led)
             ut[led] = v if g is None else max(-g, min(g, v))
-        self.bana.glid(ut, sek)
+        self.bana.glid(ut, sek, vanta)
 
     def ja(self) -> None:
         """Nicka två gånger."""
@@ -129,11 +129,17 @@ def main() -> None:
 
     g = Gester(robot, fart)
     try:
+        start = leder(robot)
+        if not args.torr:
+            # vakna till mittläget först, så att gesterna inte slår i bordet
+            g.bana.glid({k: 0.0 for k in g.grans}, 1.8)
         for n in namn:
             t = time.monotonic()
             getattr(g, n)()
             print(f"{n}: {time.monotonic() - t:.1f} s")
             time.sleep(0.4)
+        if not args.torr:
+            g.bana.glid(start, 1.8)                 # tillbaka till där armen stod
         if args.torr:
             print(f"{robot.kommandon} kommandon. Ledernas utslag (min till max):")
             for led in robot.pos:

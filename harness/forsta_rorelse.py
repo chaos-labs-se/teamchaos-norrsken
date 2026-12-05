@@ -27,12 +27,15 @@ REPO = Path(__file__).resolve().parents[1]
 STANDARDPORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14031689-if00"
 
 
-def anslut(port: str, steg: float | None = 5.0) -> SO101Follower:
+def anslut(port: str, steg: float | None = 5.0, p: int = 16) -> SO101Follower:
     """steg = max_relative_target i grader per kommando, None stänger av den.
 
     Gränsen räknas från där servot ÄR, så den bromsar också: med LeRobots
     mjuka servoinställning (P = 16) kryper armen. Tidsstyrda banor
     (se demo_hej.py) behöver den inte.
+
+    p = servonas P-koefficient. LeRobot använder 16 (mjukt, armen sjunker
+    8-10 grader under tyngden), Feetechs standard är 32 (styvare).
     """
     cfg = SO101FollowerConfig(
         port=port,
@@ -40,8 +43,17 @@ def anslut(port: str, steg: float | None = 5.0) -> SO101Follower:
         calibration_dir=REPO / "calibration/robots/so_follower",
         max_relative_target=steg,
         disable_torque_on_disconnect=False,
+        position_p_coefficient=p,
     )
     robot = SO101Follower(cfg)
+    # Har armen flyttats för hand med momentet av står servonas mål kvar på
+    # det gamla läget, och då rycker armen dit när connect() slår på momentet.
+    # Sätt målet till där armen står först.
+    robot.bus.connect()
+    robot.bus.sync_write("Goal_Position",
+                         robot.bus.sync_read("Present_Position", normalize=False, num_retry=3),
+                         normalize=False)
+    robot.bus.disconnect(disable_torque=False)
     robot.connect(calibrate=False)
     # is_calibrated läser alla servon utan omförsök; en enstaka störning på
     # bussen ("Parsing error") ska inte stoppa oss.

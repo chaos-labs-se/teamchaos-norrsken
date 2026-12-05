@@ -46,8 +46,12 @@ class Bana:
             ut[f"{k}.pos"] = v
         self.robot.send_action(ut)
 
-    def glid(self, mal: dict[str, float], sekunder: float) -> None:
-        """Flytta lederna i mal längs en mjuk bana på sekunder / fart."""
+    def glid(self, mal: dict[str, float], sekunder: float, vanta: bool = True) -> None:
+        """Flytta lederna i mal längs en mjuk bana på sekunder / fart.
+
+        vanta=False hoppar över efterlöpet: nästa rörelse börjar direkt, även
+        om leden inte är framme. Ger snabba svängningar (skaka, nicka).
+        """
         nu = leder(self.robot)
         start = {k: nu[k] for k in mal}
         for k in mal:
@@ -61,6 +65,8 @@ class Bana:
             if t >= 1.0:
                 break
             time.sleep(DT)
+        if not vanta:
+            return
         # kort efterlöp så att leden hinner ikapp innan nästa rörelse
         slut = time.monotonic() + 0.3 / self.fart
         while time.monotonic() < slut:

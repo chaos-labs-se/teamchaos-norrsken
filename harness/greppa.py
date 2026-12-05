@@ -25,6 +25,7 @@ håller sitt läge när skriptet slutar.
 """
 
 import argparse
+import json
 import os
 import time
 import warnings
@@ -41,6 +42,7 @@ from forsta_rorelse import STANDARDPORT, anslut, leder
 warnings.filterwarnings("ignore")
 REPO = Path(__file__).resolve().parents[1]
 URDF = REPO / "docs/SO101-documentation/sim-model/so101_new_calib.urdf"
+KALIBRERING = REPO / "calibration/robots/so_follower/chaos_follower.json"
 KAMERA = "/dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._USB2.0_CAM1_USB2.0_CAM1-video-index0"
 ARM = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
 
@@ -65,16 +67,28 @@ def riktning(pan_grader):
     return np.array([np.cos(l) * np.cos(p), np.cos(l) * np.sin(p), -np.sin(l)])
 
 
+def forskjutning():
+    """Grader att lägga till LeRobots vinkel för att få URDF:ens vinkel.
+
+    LeRobot räknar 0 grader från mitten av ledens kalibrerade omfång, URDF:en
+    från kalibreringsläget (rått värde 2047). Med vår kalibrering skiljer det
+    upp till 8 grader per led, cirka 3,5 cm vid spetsen.
+    """
+    kal = json.loads(KALIBRERING.read_text())
+    return {n: ((kal[n]["range_min"] + kal[n]["range_max"]) / 2 - 2047) * 360 / 4095 for n in ARM}
+
+
 class Kinematik:
-    def __init__(self):
+    def __init__(self, rattning=True):
         self.kedja = ikpy.chain.Chain.from_urdf_file(
             str(URDF), tip="gripper_frame_link",
             active_links_mask=[False, True, True, True, True, False, False])
+        self.forsk = forskjutning() if rattning else {n: 0.0 for n in ARM}
 
     def _q(self, d):
         q = np.zeros(len(self.kedja.links))
         for i, n in enumerate(ARM, start=1):
-            q[i] = np.deg2rad(d[n])
+            q[i] = np.deg2rad(d[n] + self.forsk[n])
         return q
 
     def fk(self, d):
@@ -85,17 +99,17 @@ class Kinematik:
         q = self.kedja.inverse_kinematics(
             target_position=pos, target_orientation=rikt,
             orientation_mode="Z", initial_position=self._q(d))
-        ut = {n: float(np.rad2deg(q[i])) for i, n in enumerate(ARM, start=1)}
+        ut = {n: float(np.rad2deg(q[i])) - self.forsk[n] for i, n in enumerate(ARM, start=1)}
         ut["wrist_roll"] = d["wrist_roll"]
         fel = np.linalg.norm(self.kedja.forward_kinematics(q)[:3, 3] - pos)
         return ut, fel
 
 
 class Arm:
-    def __init__(self, robot):
+    def __init__(self, robot, rattning=True):
         self.robot = robot
         self.bana = Bana(robot, 1.0)
-        self.kin = Kinematik()
+        self.kin = Kinematik(rattning)
         self.plan = {k: v for k, v in leder(robot).items() if k in ARM}
         self.korr = {k: 0.0 for k in ARM}
 

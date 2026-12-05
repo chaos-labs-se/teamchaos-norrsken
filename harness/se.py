@@ -42,10 +42,14 @@ KLASSER = {
                "a metal can", "a metal screw", "a metal key", "a shiny metal object"],
     "plast": ["a plastic bottle cap", "a piece of plastic", "a small plastic bottle",
               "a plastic lid", "a plastic toy", "a plastic bag"],
-    "bananskal": ["a banana peel", "a banana", "a piece of banana skin",
-                  "a brown banana peel"],
+    "papper": ["a paper cup", "a disposable paper coffee cup", "a paper cup lying on its side",
+               "a yellow paper cup seen from above", "the rim of a paper cup",
+               "a piece of cardboard", "a paper bag"],
+    "elektronik": ["a mobile phone", "a smartphone", "an electronic device",
+                   "a phone lying on a table"],
     "inget": ["an empty table", "a shadow on a table", "a table surface",
-              "a reflection on a table"],
+              "a reflection on a table", "a cross drawn with pencil on white paper",
+              "a pencil mark on paper", "a shadow on white paper", "an empty sheet of paper"],
 }
 MALLAR = ["a photo of {}.", "a top-down photo of {} on a table.", "a close-up photo of {}."]
 MODELL = ("ViT-B-32", "laion2b_s34b_b79k")
@@ -60,41 +64,68 @@ class Foremal:
     klass: str = "?"
     sakerhet: float = 0.0
     alla: dict = field(default_factory=dict)
+    kontur: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def mitt(self) -> tuple[int, int]:
         return self.x + self.b // 2, self.y + self.h // 2
 
 
-def hitta(bild: np.ndarray, tomt: np.ndarray, troskel: float = 28.0,
+def hitta(bild: np.ndarray, tomt: np.ndarray, troskel: float = 22.0,
           min_andel: float = 0.0008, max_andel: float = 0.25) -> tuple[list[Foremal], np.ndarray]:
     """Föremålen = det som skiljer sig från bilden av tomt bord. Ger rutorna och masken."""
     if tomt.shape != bild.shape:
         tomt = cv2.resize(tomt, (bild.shape[1], bild.shape[0]))
+    h, w = bild.shape[:2]
+    # Armen sjunker och darrar några pixlar: flytta bilden så att den ligger
+    # över bilden av tomt bord, annars blir varje kant en "skillnad".
+    # Täcker föremålen mycket av bilden gissar korrelationen fel; flytta bara
+    # när den är säker.
+    (dx, dy), sakert = cv2.phaseCorrelate(np.float32(cv2.cvtColor(tomt, cv2.COLOR_BGR2GRAY)),
+                                          np.float32(cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)))
+    if sakert > 0.3:
+        bild = cv2.warpAffine(bild, np.float32([[1, 0, -dx], [0, 1, -dy]]), (w, h),
+                              borderMode=cv2.BORDER_REPLICATE)
     a = cv2.GaussianBlur(cv2.cvtColor(bild, cv2.COLOR_BGR2LAB), (5, 5), 0).astype(np.int16)
     t = cv2.GaussianBlur(cv2.cvtColor(tomt, cv2.COLOR_BGR2LAB), (5, 5), 0).astype(np.int16)
     skillnad = np.abs(a - t)
     skillnad[..., 0] = np.abs((a[..., 0] - t[..., 0]) - np.median(a[..., 0] - t[..., 0]))  # autoexponering
     mask = (skillnad.max(axis=2) > troskel).astype(np.uint8) * 255
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8), iterations=2)
+    # skuggor: mörkare men samma färgton som papperet under, och inte nästan
+    # svarta (det är föremål, till exempel en mobil)
+    skuggig = ((a[..., 0] - t[..., 0] < -12) & (a[..., 0] > 80)
+               & (np.abs(a[..., 1] - t[..., 1]) < 7) & (np.abs(a[..., 2] - t[..., 2]) < 7))
+    mask[skuggig] = 0
+    # bara på papperet: allt utom det mörka bordet (skuggor på papperet räknas)
+    papper = (t[..., 0] > 45).astype(np.uint8) * 255
+    papper = cv2.erode(papper, np.ones((25, 25), np.uint8))
+    mask &= papper
+    # tunna kanter (skuggor, kryss som flyttat sig en pixel) bort, föremål kvar
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8), iterations=2)
     yta = bild.shape[0] * bild.shape[1]
     konturer, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     ut = []
     for k in konturer:
         if min_andel * yta <= cv2.contourArea(k) <= max_andel * yta:
-            ut.append(Foremal(*cv2.boundingRect(k)))
+            ut.append(Foremal(*cv2.boundingRect(k), kontur=k))
     ut.sort(key=lambda f: f.b * f.h, reverse=True)
     return ut, mask
 
 
-def utsnitt(bild: np.ndarray, f: Foremal, marginal: float = 0.3) -> np.ndarray:
-    """Kvadratiskt utsnitt runt föremålet med lite bord omkring."""
-    cx, cy = f.mitt
-    s = int(max(f.b, f.h) * (1 + marginal) / 2) + 8
-    y0, y1 = max(0, cy - s), min(bild.shape[0], cy + s)
-    x0, x1 = max(0, cx - s), min(bild.shape[1], cx + s)
-    return bild[y0:y1, x0:x1]
+def utsnitt(bild: np.ndarray, f: Foremal, marginal: float = 0.15) -> np.ndarray:
+    """Utsnitt runt föremålet där allt utanför dess egen kontur blir vitt,
+    så att grannar i samma ruta inte förvirrar klassningen."""
+    mx, my = int(f.b * marginal) + 6, int(f.h * marginal) + 6
+    y0, y1 = max(0, f.y - my), min(bild.shape[0], f.y + f.h + my)
+    x0, x1 = max(0, f.x - mx), min(bild.shape[1], f.x + f.b + mx)
+    ut = bild[y0:y1, x0:x1].copy()
+    if f.kontur is not None:
+        m = np.zeros(bild.shape[:2], np.uint8)
+        cv2.drawContours(m, [f.kontur], -1, 255, -1)
+        m = cv2.dilate(m, np.ones((9, 9), np.uint8))[y0:y1, x0:x1]
+        ut[m == 0] = 255
+    return ut
 
 
 class Klassare:
@@ -164,14 +195,20 @@ class Ogon:
         t0 = time.monotonic()
         foremal, mask = hitta(bild, self.tomt)
         t1 = time.monotonic()
+        yta = bild.shape[0] * bild.shape[1]
         for f, p in zip(foremal, self.klassare.klassa([utsnitt(bild, f) for f in foremal])):
             f.alla = p
             f.klass, f.sakerhet = max(p.items(), key=lambda kv: kv[1])
+            # "inget" är till för skuggor och blyertskryss. Ett stort föremål
+            # som modellen inte känner igen (muggen) är ändå ett föremål.
+            if f.klass == "inget" and f.b * f.h > 0.08 * yta:
+                f.klass = "okänt"
         self.ms = ((t1 - t0) * 1000, (time.monotonic() - t1) * 1000)
         return [f for f in foremal if f.klass != "inget"], mask
 
 
-FARG = {"metall": (255, 200, 0), "plast": (0, 160, 255), "bananskal": (0, 220, 255)}
+FARG = {"metall": (255, 200, 0), "plast": (0, 160, 255), "papper": (60, 200, 60),
+        "elektronik": (200, 80, 255), "okänt": (80, 80, 255)}
 
 
 def rita(bild: np.ndarray, foremal: list[Foremal]) -> np.ndarray:
@@ -179,7 +216,8 @@ def rita(bild: np.ndarray, foremal: list[Foremal]) -> np.ndarray:
     for i, f in enumerate(foremal):
         c = FARG.get(f.klass, (200, 200, 200))
         cv2.rectangle(b, (f.x, f.y), (f.x + f.b, f.y + f.h), c, 2)
-        cv2.putText(b, f"{i} {f.klass} {f.sakerhet:.0%}", (f.x, max(20, f.y - 8)),
+        text = f"{i} {f.klass} {f.sakerhet:.0%}".translate(str.maketrans("åäöÅÄÖ", "aaoAAO"))
+        cv2.putText(b, text, (f.x, max(20, f.y - 8)),   # OpenCV kan inte rita å, ä, ö
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, c, 2)
     return b
 
@@ -203,7 +241,7 @@ def main() -> None:
 
     kam = None if args.bild else Kamera(args.kamera)
     if args.tomt:
-        cv2.imwrite(str(TOMT), kam.bild())
+        cv2.imwrite(str(TOMT), cv2.imread(str(args.bild)) if args.bild else kam.bild())
         print(f"sparade {TOMT}. Lägg nu ut föremålen och kör utan --tomt.")
         return
     if not TOMT.exists():
