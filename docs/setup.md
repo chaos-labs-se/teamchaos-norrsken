@@ -93,6 +93,14 @@ pip install 'lerobot[feetech,core_scripts]==0.7.0'
 Kräver NVIDIA-drivrutin 580.65 eller nyare. Äldre: se CUDA-avsnittet i
 [LeRobots installationsguide](https://huggingface.co/docs/lerobot/installation).
 
+### Kinematik (för greppskriptet)
+
+`harness/greppa.py` räknar ut ledvinklar med ikpy och armens URDF:
+
+```bash
+pip install ikpy
+```
+
 ### Kontroll
 
 ```bash
@@ -214,7 +222,28 @@ journalctl -k -f | grep --line-buffered -E 'USB2.0_CAM1|USB disconnect'
 `lerobot-find-cameras opencv` fungerar också, men tar bilder med **alla**
 kameror, även laptopens och rummets.
 
-## 9. Atech-kortet (parkerat)
+## 9. Greppa bollen med handledskameran (pågående)
+
+Kameran sitter på handleden. Skriptet går till ett tittläge, letar efter
+folibollen och närmar sig den 1 cm i taget med kameran som återkoppling.
+
+```bash
+python -u harness/greppa.py --titta
+```
+
+Titta på bilden i `bilder/greppa/` och ange bollens läge (x,y) från
+kandidatlistan:
+
+```bash
+python -u harness/greppa.py --boll 330,250
+```
+
+Läget 2026-12-04: armen följer bollen ner till cirka 3 cm över bordet, sedan
+avbryter släpspärren (shoulder_lift sjunker 8-10 grader under tyngden med de
+mjuka servona). Greppet är inte testat hela vägen. Detaljer i skriptets
+början och i commit-meddelandet.
+
+## 10. Atech-kortet (parkerat)
 
 Atech gav oss ett 10-portsmoderkort med en Robot Arm-modul. Inget servo svarade
 genom det, inte ens i port 4. Allt vi provade och vad som behövs från Atech
@@ -237,6 +266,7 @@ Flytta tillbaka servokabeln och 5 V-adaptern till Waveshare-kortet efteråt.
 | `harness/demo_hej.py` | Demon med tidsstyrda banor (`Bana.glid`) |
 | `harness/slapp.py` | Släpper momentet |
 | `harness/kameratest.py` | Kameratest |
+| `harness/greppa.py`, `harness/boll.py` | Greppa folibollen med handledskameran: IK med ikpy, visuell styrning, bolldetektor |
 | `calibration/` | Followerns kalibrering |
 | `firmware/` | Atech-projektet och diagnosverktygen |
 | `docs/status.md` | Läget, nästa steg, öppna frågor |
