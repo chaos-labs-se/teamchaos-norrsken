@@ -41,7 +41,9 @@ KLASSER = {
     "metall": ["a crumpled ball of aluminium foil", "a piece of aluminium foil",
                "a metal can", "a metal screw", "a metal key", "a shiny metal object"],
     "plast": ["a plastic bottle cap", "a piece of plastic", "a small plastic bottle",
-              "a plastic lid", "a plastic toy", "a plastic bag"],
+              "a plastic lid", "a plastic toy", "a plastic bag", "bubble wrap",
+              "a crumpled piece of bubble wrap", "clear plastic packaging",
+              "a transparent plastic wrap"],
     "papper": ["a paper cup", "a disposable paper coffee cup", "a paper cup lying on its side",
                "a yellow paper cup seen from above", "the rim of a paper cup",
                "a piece of cardboard", "a paper bag"],
@@ -72,7 +74,7 @@ class Foremal:
 
 
 def hitta(bild: np.ndarray, tomt: np.ndarray, troskel: float = 22.0,
-          min_andel: float = 0.0008, max_andel: float = 0.25) -> tuple[list[Foremal], np.ndarray]:
+          min_andel: float = 0.0008, max_andel: float = 0.45) -> tuple[list[Foremal], np.ndarray]:
     """Föremålen = det som skiljer sig från bilden av tomt bord. Ger rutorna och masken."""
     if tomt.shape != bild.shape:
         tomt = cv2.resize(tomt, (bild.shape[1], bild.shape[0]))

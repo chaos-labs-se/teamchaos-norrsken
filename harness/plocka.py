@@ -59,11 +59,36 @@ def ga_led(arm: Arm, mal: np.ndarray, r: np.ndarray, sek: float, zmin: float = 0
 
 
 def till_lage(arm: Arm, lage: dict[str, float], sek: float = 2.0) -> float:
-    """Till ett inlärt läge i ledrummet (gripdonet rörs inte)."""
-    arm.bana.glid({k: lage[k] for k in ARM}, sek)
+    """Till ett inlärt läge i ledrummet (gripdonet rörs inte).
+
+    Handleden orkar inte vika sig långt samtidigt som resten rör sig: den
+    fastnade två gånger runt 13° och gick i överlastskydd. Stora
+    handledsrörelser görs därför för sig, långsamt: ska handleden vikas ner
+    går resten först (spetsen stannar högt), ska den vikas upp går den först.
+    Sedan väntar armen in målet utan Arm.vanta(), vars extra kraft utlöste
+    skyddet.
+    """
+    nu = leder(arm.robot)
+    ovrigt = {k: lage[k] for k in ARM if k != "wrist_flex"}
+    hand = {"wrist_flex": lage["wrist_flex"]}
+    andring = lage["wrist_flex"] - nu["wrist_flex"]
+    if andring > 25:
+        arm.bana.glid(ovrigt, sek)
+        arm.bana.glid(hand, 3.0)
+    elif andring < -25:
+        arm.bana.glid(hand, 2.0)
+        arm.bana.glid(ovrigt, sek)
+    else:
+        arm.bana.glid({k: lage[k] for k in ARM}, sek)
     arm.plan = {k: lage[k] for k in ARM}
     arm.korr = {k: 0.0 for k in ARM}
-    return arm.vanta()
+    slut = time.monotonic() + 4.0
+    while True:
+        nu = leder(arm.robot)
+        slap = max(abs(nu[k] - lage[k]) for k in ARM)
+        if slap < 4.0 or time.monotonic() > slut:
+            return slap
+        time.sleep(0.05)
 
 
 def plocka(arm: Arm, x_cm: float, y_cm: float) -> float:

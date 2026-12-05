@@ -6,5 +6,13 @@
     "wrist_flex": 66.3,
     "wrist_roll": 0.1,
     "gripper": 59.8
+  },
+  "lada_metall": {
+    "shoulder_pan": -0.8,
+    "shoulder_lift": -13.9,
+    "elbow_flex": 32.4,
+    "wrist_flex": -3.9,
+    "wrist_roll": 0.2,
+    "gripper": 9.2
   }
 }
