@@ -3,56 +3,64 @@
 Här synkar laget: vad som är beslutat, vad som är klart och vad som är
 nästa steg. Uppdatera filen när något blir klart eller ändras.
 
-**Senast uppdaterad:** 2026-12-05, 12:20.
+**Senast uppdaterad:** 2026-12-05, kväll. Fixathon är slut och inlämnat.
 
-## Läget dag 2 (2026-12-05, 12:20)
+## Slutläget dag 2 (2026-12-05)
 
-**Sorteraren fungerar en hel runda:** armen tittar med handledskameran,
-känner igen föremålen, plockar metall och plast och släpper dem i lådan.
-Folien och bubbelplasten är sorterade på egen hand. Story och plan i
-[plan-dag2.md](plan-dag2.md).
+**Inlämnat:** Google Slides-presentationen och en demovideo från
+handledskameran. I videon tar armen plasten, släpper den i lådan och skakar
+nej åt mobilen, med statusrad på engelska. Videorna ligger lokalt i
+`bilder/film/` (gitignorerad).
 
-Så körs det (venv aktiverad, i repots rot):
+**Så körs det** (venv aktiverad, i repots rot):
 
 ```bash
-python -u harness/live.py --se          # egen flik: äger kameran, livebild på http://127.0.0.1:8090
-python -u harness/sortera.py            # sorterar tills bordet är klart
-python -u harness/demo_hej.py --varv 0  # rörelsedemon i loop, Ctrl-C stoppar
+python -u harness/live.py --se                  # egen flik: äger kameran, livebild på http://127.0.0.1:8090
+python -u harness/ny_tomt.py                    # efter ändringar i bild: tittläget, tomt bord, kalibrering
+python -u harness/sortera.py --torr             # titta och berätta planen, armen rör sig inte
+python -u harness/sortera.py --plocka plast     # demon: plast till lådan, nej åt elektronik
+python -u harness/ga_till.py titta --utan-enter # tillbaka till startläget, nollställer överlastskydd
 ```
 
-Nya delar i `harness/`:
+**Uppställningen:** tittläget (`titta` i `poser.json`) ligger högt och är
+också viloläget. Lådan står till höger om armen (`lada_metall`, gripdonet
+nedåt). Papperet med fyra kryss ligger 4,8 cm längre fram än uppmätt; det
+står i `harness/papper.json`, och `kalibrera.py --papper-flyttat` mäter en ny
+flytt med den gamla kalibreringen.
+
+Filer i `harness/`:
 
 | Fil | Vad |
 |---|---|
-| `se.py` | Hitta föremål mot en bild av tomt bord, klassa med CLIP lokalt (metall, plast, papper, elektronik). Skuggfilter, stora okända blir "okänt" |
-| `live.py` | Livebild i webbläsaren, `--se` ritar ut igenkänningen. Skriver `bilder/live.jpg` som de andra skripten läser. Öppnar kameran igen om USB tappar |
-| `lar_in.py` | Lär in ett läge för hand (momentet släpps, Enter sparar) till `harness/poser.json` |
-| `kalibrera.py`, `kalibrering.json` | Pixel i tittläget till cm på bordet, från kryssen på papperet |
-| `plocka.py` | Från tittläget: ovanför, ner, greppa, upp. `till_lage()` byter läge i två steg (se nedan) |
-| `sortera.py` | Loopen: titta (tre bildrutor röstar), plocka närmaste metall/plast till lådan, skaka nej åt resten |
-| `gest.py` | ja, nej, fundera, glad |
-| `precision.py` | Mät spetsen mot kryss (parkerad) |
+| `se.py` | Hitta föremål mot en bild av tomt bord, klassa med OpenCLIP lokalt. Rätar upp bilden mot kryssen, filtrerar skuggor (men inte skrynkligt som folie) |
+| `live.py` | Livebild med igenkänningen, fast exponering, sorterarens status längst ner (engelska) |
+| `sortera.py` | Loopen: titta, plocka (plast först), lådan, nej åt det som inte ska plockas. Spärrzon runt lådan, räckviddskoll, högst två försök per föremål |
+| `plocka.py` | Grepp med uppmätt rättning (`KORR_CM`), lägesbyten i två steg, rättar in sig mot målet |
+| `ga_till.py` | Kör armen till ett inlärt läge |
+| `ny_tomt.py` | Ny bild av tomt bord och kalibrering i ett svep |
+| `kalibrera.py` | Pixel till cm från papperets fyra kryss, med formkontroll så att fel kryss inte sparas |
+| `lar_in.py` | Lär in ett läge för hand, med Enter eller `--vanta SEK` |
 
-**Lärdomar:**
+**Lärdomar dag 2:**
 
-- **Handleden** går i överlastskydd (statusbit 32) när den ska vikas långt
-  samtidigt som resten rör sig, och har fastnat runt 13-28°. `till_lage()`
-  tar den därför för sig, men från lådan till tittläget fastnar den ändå.
-  Lösning på gång: lär in lådan med gripdonet pekande nedåt.
-- **Axeln** gick i överlastskydd med P = 32 i det utsträckta mittläget. Vi
-  kör P = 16.
-- **Gamla mål efter handflytt:** flyttas armen för hand med momentet av står
-  servonas mål kvar, och armen rycker dit när momentet slås på.
-  `anslut()` sätter nu målet till där armen står först.
-- **Rättningen av gradförskjutningen** ligger i `greppa.py` (`Kinematik`)
-  och fungerar i praktiken: första plocket träffade folien.
-- **Bilden av tomt bord** ska tas när armen stått still i tittläget en stund,
-  med lådan på plats och utan skuggor från folk.
-- **Robotkameran** tappade en gång på 1,5 timme. Discord var inte orsaken.
+- **Siktet var 5 cm fel.** Modellen trodde att spetsen var 5 cm närmare och
+  4 cm mer åt vänster än den var. Det syntes som att klon tog lådkanten och
+  sköt folien framför sig. Uppmätt genom att föra spetsen till ett kryss för
+  hand och jämföra med modellen (`KORR_CM` i `plocka.py`).
+- **Gripdonets läge säger inget om mjuka saker:** bubbelplasten trycks ihop
+  så att klon står på 1-2 fast den sitter där. Sorteraren går därför alltid
+  till lådan, och nästa titt avgör om något ligger kvar.
+- **5 V räcker inte långt ut:** armbågen går i överlastskydd när den lyfter
+  mer än cirka 25-28 cm från basen. Lägg det som ska plockas närmare.
+- **Bilden av tomt bord** måste tas om så fort något flyttas i bild, och
+  armen måste stå exakt i tittläget (1,6° i axeln blev 12 pixlar).
+- **Fast exponering:** automatiken mätte på det svarta bordet och brände ut
+  papperet.
+- **Handledskameran** tappar USB ofta medan armen rör sig, troligen kabeln.
+  `live.py` kopplar upp igen själv.
 
-**Nästa steg:** lär in ett viloläge `hem` som sorteraren avslutar i, lär in
-lådan igen med gripdonet nedåt, kör sorteraren med mobilen (ska få ett nej),
-filma.
+**Om arbetet fortsätter:** grepp som verifieras med kameran, fler klasser och
+lådor, 7,4 V till servona för längre räckvidd.
 
 ## Beslut
 

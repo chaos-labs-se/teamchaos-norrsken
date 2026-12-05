@@ -32,10 +32,24 @@ from lar_in import hamta
 
 PAN_AXEL = np.array([0.0388, 0.0, 0.0])    # pan-axeln i URDF:ens basram
 LUTNING = 65.0       # gripriktningen, grader under vågrätt (nästan rakt ner)
-OVER = 0.07          # m över bordet innan och efter greppet
-GREPP = 0.025        # m, spetsens höjd när gripdonet stängs
+OVER = 0.07          # m över bordet innan och efter greppet (verklig höjd)
+GREPP = 0.01         # m, spetsens verkliga höjd när gripdonet stängs
+# Var spetsen verkligen är minus var modellen tror att den är, i cm (fram,
+# vänster, upp). Mätt 2026-12-05 i det höga tittläget: spetsen fördes för
+# hand till nedre mittkrysset två gånger, modellen sa (20.7, 4.0, 2.1) och
+# (19.2, 4.3, 1.9) när den var vid (24.8, 0.5, 0). Utan den hamnade greppen
+# 5 cm för långt bort och 4 cm åt höger: klon tog lådkanten och sköt folien.
+KORR_CM = np.array([4.9, -3.6, -2.0])
 OPPEN = 70.0         # gripdonet, LeRobots 0-100
 STANGD = 0.0
+
+
+def modell(x_cm: float, y_cm: float, z_m: float) -> tuple[np.ndarray, np.ndarray]:
+    """Verklig punkt på bordet (cm fram, cm vänster, m upp) till modellens
+    mål och gripriktning."""
+    mx, my = x_cm - KORR_CM[0], y_cm - KORR_CM[1]
+    mal = PAN_AXEL + np.array([mx / 100, my / 100, z_m - KORR_CM[2] / 100])
+    return mal, rikt(mx, my)
 
 
 def rikt(x_cm: float, y_cm: float) -> np.ndarray:
@@ -44,18 +58,18 @@ def rikt(x_cm: float, y_cm: float) -> np.ndarray:
     return np.array([np.cos(l) * np.cos(p), np.cos(l) * np.sin(p), -np.sin(l)])
 
 
-def ga_led(arm: Arm, mal: np.ndarray, r: np.ndarray, sek: float, zmin: float = 0.04) -> float:
-    """Som Arm.ga_led men med lägre golv: tittläget ligger själv under 8 cm."""
-    ny, fel = arm.kin.ik(arm.plan, mal, r)
-    if fel > 0.004:
-        raise SystemExit(f"ik når inte {np.round(mal * 100, 1)} cm (fel {fel * 1000:.1f} mm)")
-    for t in np.linspace(0, 1, 40):
-        p, _ = arm.kin.fk({k: arm.plan[k] + (ny[k] - arm.plan[k]) * t for k in ARM})
-        if p[2] < zmin:
-            raise SystemExit(f"banan går ner till {p[2] * 100:.1f} cm över bordet, avbryter")
-    arm.plan = ny
-    arm.glid(sek)
-    return arm.vanta()
+def nar(arm: Arm, x_cm: float, y_cm: float) -> bool:
+    """Når armen ner till (x, y) med rätt gripriktning? Ungefär 10 till 30 cm
+    från basen enligt modellen; utanför det står föremålet bara och tittas på."""
+    for z in (OVER, GREPP):
+        mal, r = modell(x_cm, y_cm, z)
+        if not greppa.R_MIN <= np.hypot(mal[0], mal[1]) <= greppa.R_MAX:
+            return False
+        ny, fel = arm.kin.ik(arm.plan, mal, r)
+        _, rr = arm.kin.fk(ny)
+        if fel > 0.004 or np.degrees(np.arccos(np.clip(rr @ r, -1, 1))) > 10:
+            return False
+    return True
 
 
 def till_lage(arm: Arm, lage: dict[str, float], sek: float = 2.0) -> float:
@@ -65,7 +79,10 @@ def till_lage(arm: Arm, lage: dict[str, float], sek: float = 2.0) -> float:
     fastnade två gånger runt 13° och gick i överlastskydd. Stora
     handledsrörelser görs därför för sig, långsamt: ska handleden vikas ner
     går resten först (spetsen stannar högt), ska den vikas upp går den först.
-    Sedan väntar armen in målet utan Arm.vanta(), vars extra kraft utlöste
+    Sist rättar armen in sig: tyngden får axeln att stanna några grader
+    före målet (7,7° i det höga tittläget), och då stämmer varken bilden av
+    tomt bord eller kalibreringen. Målet skjuts förbi tills leden är där,
+    som i Arm.vanta(), men inte för handleden: dess extra kraft utlöste
     skyddet.
     """
     nu = leder(arm.robot)
@@ -82,27 +99,65 @@ def till_lage(arm: Arm, lage: dict[str, float], sek: float = 2.0) -> float:
         arm.bana.glid({k: lage[k] for k in ARM}, sek)
     arm.plan = {k: lage[k] for k in ARM}
     arm.korr = {k: 0.0 for k in ARM}
-    slut = time.monotonic() + 4.0
-    while True:
-        nu = leder(arm.robot)
-        slap = max(abs(nu[k] - lage[k]) for k in ARM)
-        if slap < 4.0 or time.monotonic() > slut:
-            return slap
-        time.sleep(0.05)
+    # först allt utom handleden, sedan handleden för sig med mindre marginal:
+    # kameran sitter på handen, så några grader fel där flyttar hela bilden
+    for ratta, tak, sek in (([k for k in ARM if k != "wrist_flex"], greppa.MAX_KORR, 4.0),
+                            (["wrist_flex"], 6.0, 2.0)):
+        slut = time.monotonic() + sek
+        while True:
+            nu = leder(arm.robot)
+            if max(abs(nu[k] - lage[k]) for k in ratta) < 1.0 or time.monotonic() > slut:
+                break
+            for k in ratta:
+                arm.korr[k] = float(np.clip(arm.korr[k] + 0.05 * (lage[k] - nu[k]), -tak, tak))
+            arm._skicka()
+            time.sleep(0.02)
+    nu = leder(arm.robot)
+    return max(abs(nu[k] - lage[k]) for k in ARM)
+
+
+def ovanfor(arm: Arm, mal: np.ndarray, r: np.ndarray, sek: float = 1.5, zmin: float = 0.04) -> float:
+    """Från tittläget till punkten ovanför föremålet, i ledrummet.
+
+    Tittläget ligger högt med handleden uppvikt, så handleden ska vrida sig
+    långt på vägen ner. Det görs för sig, som i till_lage, och spetsens höjd
+    kontrolleras längs båda delarna innan armen rör sig.
+    """
+    ny, fel = arm.kin.ik(arm.plan, mal, r)
+    if fel > 0.004:
+        raise SystemExit(f"ik når inte {np.round(mal * 100, 1)} cm (fel {fel * 1000:.1f} mm)")
+    start = dict(arm.plan)
+    andring = ny["wrist_flex"] - start["wrist_flex"]
+    if andring > 25:
+        mitt = {**ny, "wrist_flex": start["wrist_flex"]}       # resten först
+    elif andring < -25:
+        mitt = {**start, "wrist_flex": ny["wrist_flex"]}       # handleden först
+    else:
+        mitt = start
+    for a, b in ((start, mitt), (mitt, ny)):
+        for t in np.linspace(0, 1, 40):
+            p, _ = arm.kin.fk({k: a[k] + (b[k] - a[k]) * t for k in ARM})
+            if p[2] < zmin:
+                raise SystemExit(f"banan går ner till {p[2] * 100:.1f} cm över bordet, avbryter")
+    return till_lage(arm, ny, sek)
 
 
 def plocka(arm: Arm, x_cm: float, y_cm: float) -> float:
-    """Greppa vid (x, y) cm och lyft. Ger gripdonets läge efter stängning:
+    """Greppa vid (x, y) cm och lyft. Ger gripdonets läge efter lyftet:
     står det kvar en bit från STANGD sitter något mellan käftarna."""
-    r = rikt(x_cm, y_cm)
-    mal = PAN_AXEL + np.array([x_cm / 100, y_cm / 100, GREPP])
-    over = mal + [0, 0, OVER - GREPP]
+    mal, r = modell(x_cm, y_cm, GREPP)
+    over, _ = modell(x_cm, y_cm, OVER)
     arm.gripdon(OPPEN, 0.5)
-    print(f"  ovanför ({x_cm:.1f}, {y_cm:.1f}) cm, släp {ga_led(arm, over, r, 1.5):.1f} grader")
+    print(f"  ovanför ({x_cm:.1f}, {y_cm:.1f}) cm, släp {ovanfor(arm, over, r, 1.5):.1f} grader")
     print(f"  ner, släp {arm.ga(mal, r):.1f} grader")
     g = arm.gripdon(STANGD, 0.6)
     print(f"  greppar: gripdonet stannade på {g:.0f}")
     print(f"  upp, släp {arm.ga(over, r):.1f} grader")
+    # Stannade käftarna mot papperet i stället för runt föremålet, eller
+    # gled det ur, stänger de sig hela vägen när armen lyfter: läs igen.
+    time.sleep(0.3)
+    g = leder(arm.robot)["gripper"]
+    print(f"  efter lyftet: gripdonet på {g:.0f}")
     return g
 
 

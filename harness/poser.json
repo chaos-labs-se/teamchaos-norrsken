@@ -1,18 +1,26 @@
 {
   "titta": {
-    "shoulder_pan": 0.0,
-    "shoulder_lift": -22.4,
-    "elbow_flex": 26.5,
-    "wrist_flex": 66.3,
+    "shoulder_pan": -5.6,
+    "shoulder_lift": -1.8,
+    "elbow_flex": -36.5,
+    "wrist_flex": 100.5,
     "wrist_roll": 0.1,
-    "gripper": 59.8
+    "gripper": 69.1
   },
   "lada_metall": {
-    "shoulder_pan": -0.8,
-    "shoulder_lift": -13.9,
-    "elbow_flex": 32.4,
-    "wrist_flex": -3.9,
-    "wrist_roll": 0.2,
-    "gripper": 9.2
+    "shoulder_pan": 33.5,
+    "shoulder_lift": 27.9,
+    "elbow_flex": -44.0,
+    "wrist_flex": 73.7,
+    "wrist_roll": 0.1,
+    "gripper": 69.1
+  },
+  "bordet": {
+    "shoulder_pan": -18.5,
+    "shoulder_lift": 43.3,
+    "elbow_flex": -26.8,
+    "wrist_flex": 97.8,
+    "wrist_roll": 0.1,
+    "gripper": 69.1
   }
 }

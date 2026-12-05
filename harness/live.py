@@ -36,9 +36,10 @@ img{max-width:100vw;max-height:92vh;image-rendering:auto}p{margin:6px}</style>
 
 
 class Kamera(threading.Thread):
-    def __init__(self, namn: str):
+    def __init__(self, namn: str, exponering: int = 0):
         super().__init__(daemon=True)
         self.namn = namn
+        self.exponering = exponering
         if not self._oppna():
             raise SystemExit(f"ingen kamera med '{namn}' i namnet (python harness/kameratest.py --lista)")
         self.jpg = b""
@@ -56,6 +57,12 @@ class Kamera(threading.Thread):
         self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        if self.exponering:
+            # Automatiken mäter på det svarta bordet och bränner ut papperet.
+            # Fast exponering ger också samma ljus som bilden av tomt bord.
+            # V4L2: 1 = manuell, tiden i enheter om 0,1 ms.
+            self.cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+            self.cap.set(cv2.CAP_PROP_EXPOSURE, self.exponering)
         return self.cap.isOpened()
 
     def run(self) -> None:
@@ -96,6 +103,21 @@ class Kamera(threading.Thread):
 
 
 PLOCKA = {"metall", "plast"}
+STATUS = REPO / "bilder/status.txt"     # skrivs av sortera.py medan den kör
+
+
+def sorterarens_status() -> str | None:
+    """Vad sorteraren gör just nu, eller None om den inte kör."""
+    try:
+        if time.time() - STATUS.stat().st_mtime > 120:
+            return None
+        return STATUS.read_text().strip() or None
+    except OSError:
+        return None
+
+
+def ascii(text: str) -> str:
+    return text.translate(str.maketrans("åäöÅÄÖ", "aaoAAO"))    # OpenCV kan inte rita å, ä, ö
 
 
 class Igenkanning(threading.Thread):
@@ -130,15 +152,26 @@ class Igenkanning(threading.Thread):
             time.sleep(0.15)
 
     def rita(self, b):
-        from se import rita
-        b = rita(b, self.foremal)
-        for f in self.foremal:
-            gor = "PLOCKA" if f.klass in PLOCKA else "NEJ"
-            cv2.putText(b, gor, (f.x + 4, f.y + f.h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
-                        (40, 220, 40) if gor == "PLOCKA" else (40, 40, 230), 2)
+        from se import ENGELSKA, rita
+        st = sorterarens_status()
+        # Rutorna stämmer bara när armen står i tittläget: medan den rör sig
+        # jämförs bilden med fel bild av tomt bord och allt blir "föremål".
+        if st is None or st in ("looking", "done"):
+            b = rita(b, self.foremal, ENGELSKA)
+            for f in self.foremal:
+                gor = "PICK" if f.klass in PLOCKA else "NO"
+                cv2.putText(b, gor, (f.x + 4, f.y + f.h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
+                            (40, 220, 40) if gor == "PICK" else (40, 40, 230), 2)
+            rad = f"sees {len(self.foremal)} objects, {self.ms:.0f} ms per frame, local, no network"
+        else:
+            rad = "local, no network"
         cv2.rectangle(b, (0, 0), (b.shape[1], 26), (20, 20, 20), -1)
-        cv2.putText(b, f"ser {len(self.foremal)} foremal, {self.ms:.0f} ms per bild, lokalt utan nat",
-                    (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 230, 230), 1)
+        cv2.putText(b, rad, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (230, 230, 230), 1)
+        if st:
+            h = b.shape[0]
+            cv2.rectangle(b, (0, h - 44), (b.shape[1], h), (20, 20, 20), -1)
+            cv2.putText(b, ascii(st.upper()), (12, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
+                        (80, 230, 255), 2)
         return b
 
 
@@ -147,10 +180,12 @@ def main() -> None:
     parser.add_argument("--kamera", default="USB2.0_CAM1")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--se", action="store_true", help="känn igen föremålen och rita ut dem live")
+    parser.add_argument("--exponering", type=int, default=80,
+                        help="fast exponering i 0,1 ms (80 passar vitt papper på mörkt bord), 0 = automatik")
     args = parser.parse_args()
     FIL.parent.mkdir(exist_ok=True)
 
-    kam = Kamera(args.kamera)
+    kam = Kamera(args.kamera, args.exponering)
     kam.start()
     if args.se:
         kam.igenk = Igenkanning(kam)

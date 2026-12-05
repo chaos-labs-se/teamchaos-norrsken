@@ -23,6 +23,7 @@ bilden av tomt bord; de filtreras bort.
 """
 
 import argparse
+import json
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,7 +49,8 @@ KLASSER = {
                "a yellow paper cup seen from above", "the rim of a paper cup",
                "a piece of cardboard", "a paper bag"],
     "elektronik": ["a mobile phone", "a smartphone", "an electronic device",
-                   "a phone lying on a table"],
+                   "a phone lying on a table", "the black glass screen of a smartphone",
+                   "a black smartphone seen from above", "the corner of a black phone"],
     "inget": ["an empty table", "a shadow on a table", "a table surface",
               "a reflection on a table", "a cross drawn with pencil on white paper",
               "a pencil mark on paper", "a shadow on white paper", "an empty sheet of paper"],
@@ -73,21 +75,75 @@ class Foremal:
         return self.x + self.b // 2, self.y + self.h // 2
 
 
+KALIBRERING = Path(__file__).resolve().parent / "kalibrering.json"
+
+
+def kryss_i_tomt() -> list[tuple[float, float]]:
+    """Kryssens pixlar i bilden av tomt bord, från senaste kalibreringen."""
+    try:
+        return [tuple(p) for p in json.loads(KALIBRERING.read_text())["pixlar"]]
+    except (OSError, KeyError, ValueError):
+        return []
+
+
+def flytt_mot_kryss(bild_g: np.ndarray, tomt_g: np.ndarray, kryss: list,
+                    ruta: int = 22, sok: int = 36) -> tuple[float, float] | None:
+    """Hur många pixlar bilden har flyttat sig mot tomt bord, mätt på kryssen.
+    Kryssen ligger alltid still på papperet, till skillnad från föremålen."""
+    flytt = []
+    for x, y in kryss:
+        x, y = int(round(x)), int(round(y))
+        mall = tomt_g[y - ruta:y + ruta, x - ruta:x + ruta]
+        omr = bild_g[y - ruta - sok:y + ruta + sok, x - ruta - sok:x + ruta + sok]
+        if mall.shape != (2 * ruta, 2 * ruta) or omr.shape != (2 * (ruta + sok),) * 2:
+            continue
+        _, bast, _, (bx, by) = cv2.minMaxLoc(cv2.matchTemplate(omr, mall, cv2.TM_CCOEFF_NORMED))
+        if bast > 0.6:
+            flytt.append((bx - sok, by - sok))
+    if len(flytt) < 2:
+        return None
+    d = np.median(np.array(flytt, float), axis=0)
+    eniga = [f for f in flytt if np.hypot(f[0] - d[0], f[1] - d[1]) <= 4]
+    return (float(d[0]), float(d[1])) if len(eniga) >= 2 else None
+
+
+def ny_struktur(L: np.ndarray, L_tomt: np.ndarray, troskel: float = 6.0) -> np.ndarray:
+    """Var bilden har fått mer struktur (lokal ljusvariation) än tomt bord."""
+    def spridning(x: np.ndarray) -> np.ndarray:
+        x = x.astype(np.float32)
+        m = cv2.blur(x, (9, 9))
+        return np.sqrt(np.maximum(cv2.blur(x * x, (9, 9)) - m * m, 0))
+    ny = (spridning(L) - spridning(L_tomt)) > troskel
+    return cv2.dilate(ny.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+
+
+def rata_upp(bild: np.ndarray, tomt: np.ndarray, kryss: list | None = None) -> np.ndarray:
+    """Flytta bilden så att den ligger över bilden av tomt bord."""
+    h, w = bild.shape[:2]
+    # Armen sjunker och darrar några pixlar (1,6° i axeln blev 12 px): flytta
+    # bilden så att den ligger över bilden av tomt bord, annars blir varje
+    # kant en "skillnad". Kryssen på papperet mäter flytten bäst; utan dem
+    # korrelationen över hela bilden, men bara när den är säker (föremålen
+    # får den att gissa fel).
+    tomt_g, bild_g = cv2.cvtColor(tomt, cv2.COLOR_BGR2GRAY), cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)
+    d = flytt_mot_kryss(bild_g, tomt_g, kryss_i_tomt() if kryss is None else kryss)
+    if d is not None:
+        (dx, dy), sakert = d, 1.0
+    else:
+        (dx, dy), sakert = cv2.phaseCorrelate(np.float32(tomt_g), np.float32(bild_g))
+    if sakert > 0.3:
+        return cv2.warpAffine(bild, np.float32([[1, 0, -dx], [0, 1, -dy]]), (w, h),
+                              borderMode=cv2.BORDER_REPLICATE)
+    return bild
+
+
 def hitta(bild: np.ndarray, tomt: np.ndarray, troskel: float = 22.0,
-          min_andel: float = 0.0008, max_andel: float = 0.45) -> tuple[list[Foremal], np.ndarray]:
+          min_andel: float = 0.0008, max_andel: float = 0.45,
+          kryss: list | None = None) -> tuple[list[Foremal], np.ndarray]:
     """Föremålen = det som skiljer sig från bilden av tomt bord. Ger rutorna och masken."""
     if tomt.shape != bild.shape:
         tomt = cv2.resize(tomt, (bild.shape[1], bild.shape[0]))
-    h, w = bild.shape[:2]
-    # Armen sjunker och darrar några pixlar: flytta bilden så att den ligger
-    # över bilden av tomt bord, annars blir varje kant en "skillnad".
-    # Täcker föremålen mycket av bilden gissar korrelationen fel; flytta bara
-    # när den är säker.
-    (dx, dy), sakert = cv2.phaseCorrelate(np.float32(cv2.cvtColor(tomt, cv2.COLOR_BGR2GRAY)),
-                                          np.float32(cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY)))
-    if sakert > 0.3:
-        bild = cv2.warpAffine(bild, np.float32([[1, 0, -dx], [0, 1, -dy]]), (w, h),
-                              borderMode=cv2.BORDER_REPLICATE)
+    bild = rata_upp(bild, tomt, kryss)
     a = cv2.GaussianBlur(cv2.cvtColor(bild, cv2.COLOR_BGR2LAB), (5, 5), 0).astype(np.int16)
     t = cv2.GaussianBlur(cv2.cvtColor(tomt, cv2.COLOR_BGR2LAB), (5, 5), 0).astype(np.int16)
     skillnad = np.abs(a - t)
@@ -97,6 +153,14 @@ def hitta(bild: np.ndarray, tomt: np.ndarray, troskel: float = 22.0,
     # svarta (det är föremål, till exempel en mobil)
     skuggig = ((a[..., 0] - t[..., 0] < -12) & (a[..., 0] > 80)
                & (np.abs(a[..., 1] - t[..., 1]) < 7) & (np.abs(a[..., 2] - t[..., 2]) < 7))
+    # ...men en skugga är slät. Skrynklig folie är också grå som papperet,
+    # och i armens skugga blir den mörkare än bilden av tomt bord: det som
+    # har fått ny struktur är ett föremål, inte en skugga.
+    # Och tvärtom: där armens skugga låg på bilden av tomt bord men har
+    # flyttat sig en aning är papperet nu ljusare, med samma färgton.
+    ljusare = ((a[..., 0] - t[..., 0] > 12) & (t[..., 0] > 80)
+               & (np.abs(a[..., 1] - t[..., 1]) < 7) & (np.abs(a[..., 2] - t[..., 2]) < 7))
+    skuggig = (skuggig | ljusare) & ~ny_struktur(a[..., 0], t[..., 0])
     mask[skuggig] = 0
     # bara på papperet: allt utom det mörka bordet (skuggor på papperet räknas)
     papper = (t[..., 0] > 45).astype(np.uint8) * 255
@@ -195,6 +259,8 @@ class Ogon:
 
     def titta(self, bild: np.ndarray) -> tuple[list[Foremal], np.ndarray]:
         t0 = time.monotonic()
+        # utsnitten ska tas ur den upprätade bilden, där rutorna stämmer
+        bild = rata_upp(bild, self.tomt)
         foremal, mask = hitta(bild, self.tomt)
         t1 = time.monotonic()
         yta = bild.shape[0] * bild.shape[1]
@@ -213,12 +279,17 @@ FARG = {"metall": (255, 200, 0), "plast": (0, 160, 255), "papper": (60, 200, 60)
         "elektronik": (200, 80, 255), "okänt": (80, 80, 255)}
 
 
-def rita(bild: np.ndarray, foremal: list[Foremal]) -> np.ndarray:
+ENGELSKA = {"metall": "metal", "plast": "plastic", "papper": "paper",
+            "elektronik": "electronics", "inget": "nothing", "okänt": "unknown"}
+
+
+def rita(bild: np.ndarray, foremal: list[Foremal], namn: dict | None = None) -> np.ndarray:
+    """Rutor och klasser i bilden. namn byter klassernas visningsnamn, till exempel ENGELSKA."""
     b = bild.copy()
     for i, f in enumerate(foremal):
         c = FARG.get(f.klass, (200, 200, 200))
         cv2.rectangle(b, (f.x, f.y), (f.x + f.b, f.y + f.h), c, 2)
-        text = f"{i} {f.klass} {f.sakerhet:.0%}".translate(str.maketrans("åäöÅÄÖ", "aaoAAO"))
+        text = f"{i} {(namn or {}).get(f.klass, f.klass)} {f.sakerhet:.0%}".translate(str.maketrans("åäöÅÄÖ", "aaoAAO"))
         cv2.putText(b, text, (f.x, max(20, f.y - 8)),   # OpenCV kan inte rita å, ä, ö
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, c, 2)
     return b

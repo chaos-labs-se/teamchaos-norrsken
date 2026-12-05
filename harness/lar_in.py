@@ -32,17 +32,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("namn", help="lägets namn, till exempel titta")
     parser.add_argument("--bild", action="store_true", help="ta en bild med handledskameran")
+    parser.add_argument("--vanta", type=float, default=0,
+                        help="sekunder att föra armen i stället för Enter (när ingen terminal finns)")
     parser.add_argument("--port", default=os.environ.get("ARM_PORT", STANDARDPORT))
     args = parser.parse_args()
 
     robot = anslut(args.port, steg=None)
     try:
+        if not args.vanta:
+            input("HÅLL I ARMEN och tryck Enter, då släpps momentet: ")
         print("HÅLL I ARMEN. Momentet släpps om 3 s, Ctrl-C avbryter.")
         for n in range(3, 0, -1):
             print(f"  {n} ...", flush=True)
             time.sleep(1)
         robot.bus.disable_torque(num_retry=3)
-        input(f"Momentet är av. För armen till läget '{args.namn}', håll den still och tryck Enter: ")
+        if args.vanta:
+            print(f"Momentet är av. För armen till läget '{args.namn}' och håll den still.", flush=True)
+            for n in range(int(args.vanta), 0, -1):
+                print(f"  läser läget om {n} ...", flush=True)
+                time.sleep(1)
+        else:
+            input(f"Momentet är av. För armen till läget '{args.namn}', håll den still och tryck Enter: ")
 
         lage = leder(robot)
         # mål = där armen står, sedan moment på: armen håller läget utan ryck
